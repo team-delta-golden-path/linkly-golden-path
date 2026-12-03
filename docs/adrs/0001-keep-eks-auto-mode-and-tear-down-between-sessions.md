@@ -11,12 +11,16 @@ We need to decide how the cluster's nodes are run, and show that the platform fi
 
 The key considerations influencing this decision are:
 
-- **Linkly requirement:** $200 of AWS for the 4-week build.
-- **Linkly requirement:** EKS across 3 availability zones, a VPC with one NAT gateway.
-- **Linkly requirement:** tear down between work sessions, with a script that proves nothing is still billing.
-- **Linkly requirement:** after one quarter, Linkly's squads run the platform without us.
-- **Our recommendation:** eu-west-2 (London) as the region.
-- Our submitted architecture proposed EKS Auto Mode. It must be justified with figures or dropped.
+| Driver | Source | Weight |
+| --- | --- | --- |
+| Stay within $200 of AWS for the 4-week build | Linkly requirement | High |
+| Tear down between work sessions, with a script that proves nothing is still billing | Linkly requirement | High |
+| Rebuild reliably after every teardown, including the timed showcase | Our recommendation | High |
+| Squads run the platform without us after one quarter | Linkly requirement (Kemi, CTO) | Medium |
+| EKS across 3 availability zones, a VPC with one NAT gateway | Linkly requirement | Fixed, applies to every option |
+| eu-west-2 (London) as the region | Our recommendation | Fixed, applies to every option |
+
+Our submitted architecture proposed EKS Auto Mode. It must be justified with figures or dropped.
 
 Linkly's head of finance has already seen spend grow with nobody able to explain it:
 
@@ -39,6 +43,16 @@ Linkly's head of finance has already seen spend grow with nobody able to explain
 - **Pros:** No nodes to manage at all.
 - **Cons:** DaemonSets, such as the Fluent Bit log shipper in our architecture, do not run on Fargate. Pricing per pod is TBD for our workload and has not been compared.
 
+### Comparison
+
+| Driver | EKS Auto Mode | Managed node groups | Fargate |
+| --- | --- | --- | --- |
+| Extra cost, 3 x t3.medium | $0.017 per hour (~$3 for the build) | None | TBD, not priced |
+| Within $200 with teardown | Yes | Yes | TBD |
+| Add-ons we install and upgrade | Fewest: AWS runs scaling, load balancing, storage driver, Pod Identity agent | Load balancer controller, EBS CSI driver, autoscaler | Fewer, but no DaemonSets |
+| Reliable rebuild after teardown | Yes, fewest moving parts | Partly, more Terraform to break | No, logging DaemonSet cannot run |
+| Easy for squads to run after handover | Yes | Partly | Partly |
+
 ## Decision
 
 We have decided to keep **EKS Auto Mode** and to run the platform only during work sessions, torn down with the teardown script at the end of each one.
@@ -52,7 +66,13 @@ Teardown is required by Linkly, and the figures below show it is also what keeps
 - **Benefits:** This decision enables us to rebuild the cluster quickly after every teardown, stay inside the $200 budget and hand over a platform with fewer moving parts.
 - **Trade-offs:** By choosing this approach, we accept a small fee per node and less control over node setup. Teardown also means the platform is not available outside work sessions.
 - **Risks:** The primary risks associated with this decision are forgetting to tear down (about $7 for an overnight session of 18 hours), and nodes being too small for our pods, which raises cost roughly in line with node size.
-- **Mitigations:** These risks will be mitigated by AWS Budgets alerts at 50%, 80% and 100% (alerts warn, only teardown stops spend), and by reviewing this ADR if node count passes 6 or Auto Mode blocks something we need.
+- **Mitigations:** These risks will be mitigated as shown below.
+
+| Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- |
+| Platform left running overnight | Medium | ~$7 per missed night | Teardown script at the end of every session; AWS Budgets alerts at 50%, 80% and 100% (alerts warn, only teardown stops spend) |
+| Pods do not fit on t3.medium nodes | Medium | Cost rises roughly in line with node size | Resource requests and quotas per namespace; review this ADR if node count passes 6 |
+| Auto Mode blocks something we need | Low | Rework of node setup | Review this ADR and consider managed node groups |
 
 ## Cost implications
 

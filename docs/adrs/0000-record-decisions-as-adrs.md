@@ -11,9 +11,12 @@ We need to record why the Linkly platform is built the way it is, in a form Link
 
 The key considerations influencing this decision are:
 
-- **Linkly requirement:** every significant decision is written down in the repository, with the options considered.
-- **Linkly requirement:** Linkly has funded the platform team for one quarter. After that, the squads must run the platform without us.
-- Linkly's security lead wants every change reviewed and on record: who asked, who approved, what changed.
+| Driver | Source | Weight |
+| --- | --- | --- |
+| Every significant decision written down in the repository, with the options considered | Linkly requirement | High |
+| Squads run the platform without us after one quarter | Linkly requirement (Kemi, CTO) | High |
+| Every change reviewed and on record: who asked, who approved, what changed | Stakeholder (Amara, head of security) | Medium |
+| Cheap and quick to write, so it does not slow delivery | Our recommendation | Low |
 
 ## Options considered
 
@@ -31,6 +34,15 @@ The key considerations influencing this decision are:
 
 - **Pros:** No extra files to maintain.
 - **Cons:** Reasoning is scattered; the options considered and the trade-offs are lost.
+
+### Comparison
+
+| Driver | ADR files in repo | Wiki or board pages | Code comments and PRs only |
+| --- | --- | --- | --- |
+| In the repository, with options | Yes | No, outside the repo | Partly, options get lost |
+| Survives handover | Yes, moves with the code | Partly, depends on the tool | Partly, hard to find |
+| Reviewed and on record | Yes, through pull requests | No review step | Yes, but scattered |
+| Cheap and quick | Yes | Yes | Yes |
 
 ## Decision
 

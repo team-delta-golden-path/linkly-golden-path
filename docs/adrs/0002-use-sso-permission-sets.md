@@ -11,15 +11,29 @@ We need to give the Linkly platform team secure access to AWS.
 
 The key considerations influencing this decision are:
 
-- **Linkly requirement:** no long-lived AWS credentials.
-- Separating day-to-day engineering from privileged administrative operations.
-- Linkly's head of security wants nobody to have admin:
+| Driver | Source | Weight |
+| --- | --- | --- |
+| No long-lived AWS credentials | Linkly requirement | High |
+| Nobody has admin, not developers, not pipelines | Stakeholder (Amara, head of security) | TBD (Salem) |
+| Separate day-to-day engineering from privileged operations | Our recommendation | TBD (Salem) |
+| Easy onboarding and offboarding | Our recommendation | TBD (Salem) |
+
+Linkly's head of security:
 
 > "Last year someone made a bucket public by accident. It took us four days to notice." (Amara, head of security)
 
 ## Options considered
 
-TBD (Salem): list at least two options with pros and cons, for example different permission-set designs or session lengths.
+TBD (Salem): list at least two options with pros and cons, for example different permission-set designs or session lengths, then fill in the comparison table.
+
+### Comparison
+
+| Driver | Option 1 | Option 2 |
+| --- | --- | --- |
+| No long-lived credentials | TBD | TBD |
+| Nobody has admin | TBD | TBD |
+| Separates routine and privileged work | TBD | TBD |
+| Easy onboarding and offboarding | TBD | TBD |
 
 ## Decision
 

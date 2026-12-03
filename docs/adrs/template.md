@@ -11,9 +11,13 @@ We need to…
 
 The key considerations influencing this decision are…
 
+| Driver | Source | Weight |
+| --- | --- | --- |
+| <what the decision must achieve> | Linkly requirement / our recommendation / stakeholder (name) | High / Medium / Low |
+
 <!-- Why a decision is needed: business and technical requirements, constraints, business impact.
-     Mark each limit as **Linkly requirement** or **our recommendation**.
-     Describe the problem objectively. Do not argue for the chosen option here. -->
+     Every driver is marked Linkly requirement, our recommendation, or the stakeholder who raised it.
+     Weight = how much it influences the decision. Describe the problem objectively here. -->
 
 ## Options considered
 
@@ -28,6 +32,15 @@ The key considerations influencing this decision are…
 - **Cons:**
 
 <!-- At least two options. Add more where relevant. -->
+
+### Comparison
+
+| Driver | Option 1 | Option 2 |
+| --- | --- | --- |
+| <driver from the table above> | Yes / Partly / No, with a few words why | |
+| Cost (eu-west-2) | $ per month or per hour | |
+
+<!-- One row per driver, in the same order as the drivers table. Keep cells short; the reasoning goes in the text. -->
 
 ## Decision
 
@@ -46,6 +59,12 @@ This approach was chosen over the alternative(s) because…
 - **Risks:** The primary risks associated with this decision are…
 - **Mitigations:** These risks will be mitigated by… <!-- optional -->
 
+| Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- |
+| | Low / Medium / High | Low / Medium / High | |
+
+<!-- Use the risk table when there is more than one risk. -->
+
 <!-- Where Linkly stakeholders disagree, quote both sides and say how the decision balances them. -->
 
 ## Cost implications
@@ -61,6 +80,7 @@ The expected cost implications of this decision are…
 - <AWS documentation and pricing pages>
 - <Linkly interview notes, tickets, related ADRs>
 
-<!-- Writing rules: British English; concise and technical; explain why, not how;
+<!-- Mix tables and text: tables to compare and show figures at a glance, text to explain the reasoning.
+     Writing rules: British English; concise and technical; explain why, not how;
      official documentation over third-party sources; never invent metrics, costs,
      quotations or decisions; write TBD for anything we do not know yet. -->
