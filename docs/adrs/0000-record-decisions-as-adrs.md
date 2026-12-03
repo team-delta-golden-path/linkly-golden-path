@@ -17,7 +17,7 @@ The key considerations influencing this decision are:
 
 ## Options considered
 
-### Option 1: ADR Markdown files in the repository (`docs/decisions/`)
+### Option 1: ADR Markdown files in the repository (`docs/adrs/`)
 
 - **Pros:** Lives next to the code; reviewed in the same pull requests; versioned with Git history; stays with Linkly at handover.
 - **Cons:** Needs discipline to keep the index current.
@@ -34,20 +34,36 @@ The key considerations influencing this decision are:
 
 ## Decision
 
-We have decided to record every significant decision as a numbered ADR in `docs/decisions/`, using [template.md](template.md).
+We have decided to record every significant decision as its own Markdown file in `docs/adrs/`, one decision per file, using [template.md](template.md).
 
 This approach was chosen over the alternatives because it is the only option where decisions are reviewed, kept on record and handed over with the code. That matches Kemi's condition for the quarter:
 
 > "After that, the squads need to be able to use it without you" (Kemi, CTO)
 
+It follows the common published practice: one short record per decision, kept in the repository and numbered in order (Michael Nygard's original format, adr-tools and MADR), with the lifecycle and immutability rules from AWS Prescriptive Guidance.
+
 A decision is significant if it changes cost, security or how squads use the platform, or would take more than a day to reverse.
 
-How we work:
+### Standard every ADR follows
 
-1. Copy `template.md` to `NNNN-short-title.md` with the next free number.
-2. Open a pull request with status **Proposed**. One other team member reviews it.
-3. Merge with status **Accepted**, and add a row to [README.md](README.md) in the same pull request.
-4. Never change the choice in an accepted ADR. Write a new ADR and mark the old one **Replaced by ADR-NNNN**.
+| Rule | Standard |
+| --- | --- |
+| Location | `docs/adrs/` in the platform repository |
+| One decision per file | Never combine decisions. `README.md` in the folder is only the index |
+| File name | `NNNN-verb-first-title.md`: four-digit number, lowercase, hyphens. Example: `0003-use-one-nat-gateway.md` |
+| Numbering | Next free number, never reused, even if the ADR is rejected |
+| Title | `# ADR-NNNN: <verb-first title>`, matching the file name |
+| Sections | As in [template.md](template.md). Do not remove a section; write **None** or **TBD** instead |
+| Status | **Proposed**, **Accepted**, **Rejected** or **Superseded by ADR-NNNN** |
+| Index | Every ADR has a row in [README.md](README.md), added in the same pull request |
+
+### Lifecycle
+
+1. Copy `template.md` to `NNNN-verb-first-title.md` with the next free number. Set status **Proposed**.
+2. Open a pull request. Link the Plane ticket. At least one other team member reviews.
+3. If the review asks for changes, the ADR stays **Proposed** until they are made.
+4. On merge, set status **Accepted** (or **Rejected**, keeping the file so the reasoning is not lost), and add the row to the index.
+5. Accepted and rejected ADRs are not edited, apart from typos and links. To change a decision, write a new ADR and mark the old one **Superseded by ADR-NNNN**.
 
 Writing rules: British English; concise and technical; explain why, not how; official documentation over third-party sources; never invent figures, quotations or decisions; write **TBD** where something is not yet known.
 
@@ -64,6 +80,11 @@ None. ADRs are stored in the existing GitHub repository.
 
 ## References
 
+- [AWS Prescriptive Guidance: ADR process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
+- [Michael Nygard: Documenting architecture decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
+- [Martin Fowler: Architecture Decision Record](https://martinfowler.com/bliki/ArchitectureDecisionRecord.html)
+- [adr-tools](https://github.com/npryce/adr-tools)
+- [MADR: Markdown Architectural Decision Records](https://adr.github.io/madr/)
 - Linkly interview notes: Kemi (CTO), Amara (head of security)
 - [ADR template](template.md)
 - Ticket TEAMDELTA-1

@@ -1,6 +1,6 @@
 # ADR-NNNN: <Decision title, verb first>
 
-- **Status:** Proposed | Accepted | Replaced by ADR-NNNN
+- **Status:** Proposed | Accepted | Rejected | Superseded by ADR-NNNN
 - **Date:** YYYY-MM-DD
 - **Author(s):** <name(s)>
 - **Ticket:** TEAMDELTA-N
