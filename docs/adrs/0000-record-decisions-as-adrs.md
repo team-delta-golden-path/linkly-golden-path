@@ -52,11 +52,20 @@ This approach was chosen over the alternatives because it is the only option whe
 
 > "After that, the squads need to be able to use it without you" (Kemi, CTO)
 
-It follows the common published practice: one short record per decision, kept in the repository and numbered in order (Michael Nygard's original format, adr-tools and MADR), with the lifecycle and immutability rules from AWS Prescriptive Guidance.
+The format is not ours: the file layout comes from Michael Nygard's original ADRs, adr-tools and MADR, and the lifecycle from AWS Prescriptive Guidance (links below).
 
-A decision is significant if it changes cost, security or how squads use the platform, or would take more than a day to reverse.
+### When to write an ADR
 
-### Standard every ADR follows
+Write one when a decision:
+
+- changes what Linkly pays for AWS
+- changes security, or who can access what
+- changes how squads request, build or run services
+- would take more than a day to undo
+
+If in doubt, write one. A short ADR is better than a missing one.
+
+### The rules
 
 | Rule | Standard |
 | --- | --- |
