@@ -13,7 +13,7 @@ Linkly uses AWS IAM Identity Center (SSO) to provide secure, centralised AWS acc
 
 Engineers should use `PlatformEngineer` for day-to-day activities and switch to `PlatformAdmin` only when elevated permissions are required.
 
-For the decision making behind these permissions, see [SSO Permission Sets](../decisions/sso-permission-sets.md).
+For the decision making behind these permissions, see [SSO Permission Sets](decisions/0002-sso-permission-sets.md).
 
 ## Prerequisites
 

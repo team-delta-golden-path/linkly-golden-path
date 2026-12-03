@@ -1,4 +1,9 @@
-# SSO Permission Sets
+# ADR-0002: Use SSO permission sets for AWS access
+
+- **Status:** Accepted
+- **Date:** 2026-12-03
+- **Owner:** Salem
+- **Ticket:** TEAMDELTA-9
 
 ## Context
 
@@ -29,4 +34,4 @@ Use AWS IAM Identity Center with MFA and two permission sets assigned to the `Pl
 
 ## Related Documentation
 
-- [AWS SSO Setup Guide](../docs/aws-sso-setup.md)
+- [AWS SSO Setup Guide](../aws-sso-setup.md)
