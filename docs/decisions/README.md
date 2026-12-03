@@ -1,6 +1,6 @@
 # Decisions
 
-Every significant decision about the Linkly platform, with the options we considered. How we write them: [ADR-0000](0000-record-decisions-as-adrs.md). New ADR: copy [template.md](template.md).
+Every significant decision about the Linkly platform, with the options we considered. Written in British English, using the sections in the template: context, options, decision, consequences, cost implications, references. How we write them: [ADR-0000](0000-record-decisions-as-adrs.md). New ADR: copy [template.md](template.md).
 
 | # | Decision | Status | Date |
 | --- | --- | --- | --- |
