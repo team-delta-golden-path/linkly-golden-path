@@ -84,7 +84,7 @@ We have decided to use one regional NAT gateway in manual mode, with a presence 
 
 This approach was chosen over a single zonal NAT gateway because it removes the single point of failure while still meeting the requirement for one NAT gateway. With a zonal NAT gateway, losing its Availability Zone would cut outbound access for the two healthy Availability Zones too. Argo CD would stop syncing from GitHub, so no new services or changes could be deployed. Pods rescheduled from the failed Availability Zone could not pull their images from ECR, which would block recovery when we need it most. Secrets would stop syncing and certificates could not renew.
 
-We chose two Availability Zones over three to reduce cost, as CloudWatch Logs (ADR-0002) and EKS Auto Mode add to the platform's running costs. A regional NAT gateway in automatic mode cannot be limited to two Availability Zones while our workloads run in all three, so this requires manual mode. Manual mode is configured once in Terraform and needs no ongoing maintenance unless our workloads move to different Availability Zones or outbound connections grow significantly.
+We chose two Availability Zones over three to reduce cost, as CloudWatch Logs (ADR-0008) and EKS Auto Mode add to the platform's running costs. A regional NAT gateway in automatic mode cannot be limited to two Availability Zones while our workloads run in all three, so this requires manual mode. Manual mode is configured once in Terraform and needs no ongoing maintenance unless our workloads move to different Availability Zones or outbound connections grow significantly.
 
 This decision depends on traffic from the third Availability Zone being processed cross-zone by the NAT gateway in one of its two Availability Zones. AWS does not document this behaviour for manual mode, so we will test it before relying on it. If the test shows that the traffic is dropped, we will revisit this decision.
 
@@ -137,7 +137,7 @@ Interface endpoints save $0.04 per GB of AWS service traffic ($0.05 through the 
 - [AWS PrivateLink pricing (interface endpoints)](https://aws.amazon.com/privatelink/pricing/)
 - [Regional NAT gateways, Amazon VPC User Guide (automatic and manual mode)](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html)
 - [Terraform AWS provider changelog (v6.24.0)](https://github.com/hashicorp/terraform-provider-aws/blob/main/CHANGELOG.md)
-- ADR-0002: Use Fluent Bit to ship container logs to CloudWatch Logs
+- ADR-0008: Use Fluent Bit to ship container logs to CloudWatch Logs
 - Linkly brief: README.md (must haves and rules)
 - Linkly company notes: linkly/company.md (platform team)
 - Linkly interview notes: linkly/interviews.md (Dan, Kemi)
