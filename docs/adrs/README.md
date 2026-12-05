@@ -14,4 +14,4 @@ Every significant decision about the Linkly platform, one file per decision, wit
 | [0007](0007-use-regional-nat-gateway.md) | Use a regional NAT gateway | Proposed | 2026-12-04 |
 | [0008](0008-use-fluent-bit-ship-cloudwatch-logs.md) | Use Fluent Bit to ship container logs to CloudWatch Logs | Proposed | 2026-12-04 |
 | [0009](0009-use-eso-with-secrets-manager.md) | Use External Secrets Operator with AWS Secrets Manager | Proposed | 2026-12-04 |
-| [0010](0010-resume-failed-new-service-requests.md) | Resume failed new-service requests from where they stopped | Proposed | 2026-12-04 |
+| [0010](0010-resume-failed-new-service-requests.md) | Resume failed new-service requests from where they stopped | Proposed | 2026-12-05 |
