@@ -1,0 +1,8 @@
+# Squads that can own a service, one per line.
+# Keep this in step with the Team dropdown in .github/ISSUE_TEMPLATE/new-service.yml (a test checks it).
+Links
+Analytics
+Accounts
+Growth
+Integrations
+Mobile

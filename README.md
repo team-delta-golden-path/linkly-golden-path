@@ -1,6 +1,10 @@
 # linkly-golden-path
 Self-service platform for Linkly: new service from request to live HTTPS in 30 minutes, every change through a reviewed PR.
 
+## Request a new service
+
+Developers request a new service with a GitHub issue form, without raising a ticket. See [service-issue-form](service-issue-form/README.md) for how it works and an example request.
+
 ## AWS Access
 
 All Linkly platform engineers authenticate to AWS through IAM Identity Center (SSO) with mandatory MFA.
