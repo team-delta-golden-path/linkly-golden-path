@@ -1,4 +1,4 @@
-# ADR-0003: Generate Argo CD Applications with ApplicationSets from one file per service
+# ADR-0005: Generate Argo CD Applications with ApplicationSets from one file per service
 
 Status: Proposed  
 Date: 2026-12-04  
@@ -171,5 +171,5 @@ The expected cost implications of this decision are no extra AWS service charges
 ## References
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
-- ADR-0001: Use a GitHub issue form and GitHub Actions as the front door
-- ADR-0002: Expose services through an NLB with Traefik and cert-manager
+- ADR-0006: Use a GitHub issue form and GitHub Actions as the front door
+- ADR-0004: Expose services through an NLB with Traefik and cert-manager
