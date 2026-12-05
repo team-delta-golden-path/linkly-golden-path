@@ -27,7 +27,7 @@ All options use ApplicationSets. They differ in the generator, which is how the 
 Pros:
 
 - Explicit and reviewable
-- Each file carries the team and image tag
+- Each file carries the team and image digest
 
 Cons:
 
@@ -78,7 +78,7 @@ Cons:
 
 We have decided to use the Git files generator, with one ApplicationSet per environment and one shared Helm chart.
 
-Layout:
+The files live in the linkly-gitops repository. The layout below shows the intended shape, and the exact paths and field names are TBD:
 
 ```text
 gitops/services/<service>/dev.json
@@ -93,11 +93,11 @@ Example `dev.json`:
   "service": "link-preview",
   "team": "REPLACE-team",
   "env": "dev",
-  "imageTag": "request-42"
+  "imageDigest": "sha256:REPLACE-digest"
 }
 ```
 
-The dev ApplicationSet (repo URL is a placeholder):
+The dev ApplicationSet:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -112,7 +112,7 @@ spec:
     preserveResourcesOnDeletion: true
   generators:
     - git:
-        repoURL: https://github.com/REPLACE-ORG/REPLACE-REPO.git
+        repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
         revision: main
         files:
           - path: gitops/services/*/dev.json
@@ -122,7 +122,7 @@ spec:
     spec:
       project: default
       source:
-        repoURL: https://github.com/REPLACE-ORG/REPLACE-REPO.git
+        repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
         targetRevision: main
         path: gitops/charts/service
         helm:
@@ -131,8 +131,8 @@ spec:
               value: "{{.service}}"
             - name: team
               value: "{{.team}}"
-            - name: image.tag
-              value: "{{.imageTag}}"
+            - name: image.digest
+              value: "{{.imageDigest}}"
       destination:
         server: https://kubernetes.default.svc
         namespace: "{{.service}}-{{.env}}"
@@ -144,7 +144,9 @@ spec:
           - CreateNamespace=true
 ```
 
-Dev gets a new image tag first. After testing, a pull request bumps `imageTag` in `prod.json`. Once approved and merged, Argo CD syncs prod by itself. This assumes one cluster, with a namespace per service and environment.
+The prod ApplicationSet follows the same pattern and reads each prod.json file.
+
+Dev gets a new image first. For a new service the front door pushes the dev entry straight to main, which needs the exception to ADR-0003 described in ADR-0010 and is not in force until agreed. After testing, a pull request puts the same image digest into prod.json. It needs approval from someone other than the person who requested the service. Once approved and merged, Argo CD syncs prod by itself. This assumes one cluster, with a namespace per service and environment.
 
 This approach was chosen over the alternatives because adding a service is just adding a file, which the automation can do and a reviewer can read, and only registered services deploy.
 
@@ -152,7 +154,7 @@ This approach was chosen over the alternatives because adding a service is just 
 
 Benefits: This decision enables us to add services without hand-written Argo CD configuration, and to promote to prod with a one-line change.
 
-Trade-offs: By choosing this approach, we accept that all services share one chart, and that removing a file does not clean up the running resources.
+Trade-offs: By choosing this approach, we accept that all services share one chart, that removing a file does not clean up the running resources, and that, if the exception is agreed, a new dev entry is written without its own review.
 
 Risks: The primary risks associated with this decision are a bad change affecting every service, leftover resources and an unwanted change reaching prod.
 
@@ -173,3 +175,4 @@ The expected cost implications of this decision are no extra AWS service charges
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
 - ADR-0006: Use a GitHub issue form and GitHub Actions as the front door
 - ADR-0004: Expose services through an NLB with Traefik and cert-manager
+- ADR-0010: Resume failed new-service requests from where they stopped
