@@ -14,8 +14,9 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project   = "Linkly"
-      ManagedBy = "Terraform"
+      environment = "prod"
+      project   = "Linkly"
+      "managed-by" = "Terraform"
     }
   }
 }
