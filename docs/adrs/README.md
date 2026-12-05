@@ -15,3 +15,4 @@ Every significant decision about the Linkly platform, one file per decision, wit
 | [0008](0008-use-fluent-bit-ship-cloudwatch-logs.md) | Use Fluent Bit to ship container logs to CloudWatch Logs | Proposed | 2026-12-04 |
 | [0009](0009-use-eso-with-secrets-manager.md) | Use External Secrets Operator with AWS Secrets Manager | Proposed | 2026-12-04 |
 | [0010](0010-resume-failed-new-service-requests.md) | Resume failed new-service requests from where they stopped | Proposed | 2026-12-05 |
+| [0011](0011-cosign-keyless-verify-kyverno.md) | Sign container images with cosign keyless and verify with Kyverno | Proposed | 2026-12-04 |
