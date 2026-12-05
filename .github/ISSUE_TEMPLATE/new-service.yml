@@ -1,0 +1,149 @@
+name: New service
+description: Request a new service, without raising a ticket
+title: "[New service] "
+labels: ["new-service"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill this in to request a new service. Every service goes to dev first, then to prod through a reviewed pull request. Your answers are checked automatically and the result is posted as a comment. If something is wrong, edit this issue and it is checked again.
+  - type: input
+    id: service-name
+    attributes:
+      label: Service name
+      description: 3 to 30 characters. Lowercase letters, numbers and single hyphens. Starts with a letter and does not end with a hyphen.
+      placeholder: link-preview
+    validations:
+      required: true
+  - type: dropdown
+    id: team
+    attributes:
+      label: Team
+      description: The squad that will own the service.
+      options:
+        - Links
+        - Analytics
+        - Accounts
+        - Growth
+        - Integrations
+        - Mobile
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        ## AWS resources
+        All optional. Pick an option for each resource you need and leave the rest empty. Dev always uses the smallest size, and the size you pick applies to prod. Resources are added through a separate reviewed pull request.
+  - type: dropdown
+    id: postgres
+    attributes:
+      label: PostgreSQL database (RDS)
+      description: "Relational database."
+      options:
+        - "Small - 2 vCPU, 1 GiB memory (db.t4g.micro)"
+        - "Medium - 2 vCPU, 4 GiB memory (db.t4g.medium)"
+        - "Large - 2 vCPU, 8 GiB memory (db.t4g.large)"
+    validations:
+      required: false
+  - type: dropdown
+    id: mysql
+    attributes:
+      label: MySQL database (RDS)
+      description: "Relational database."
+      options:
+        - "Small - 2 vCPU, 1 GiB memory (db.t4g.micro)"
+        - "Medium - 2 vCPU, 4 GiB memory (db.t4g.medium)"
+        - "Large - 2 vCPU, 8 GiB memory (db.t4g.large)"
+    validations:
+      required: false
+  - type: dropdown
+    id: dynamodb
+    attributes:
+      label: DynamoDB table
+      description: "Key-value database. On-demand, with a cap on reads and writes."
+      options:
+        - "Small - up to 100 read and 100 write units per second"
+        - "Medium - up to 1,000 read and 1,000 write units per second"
+        - "Large - up to 4,000 read and 4,000 write units per second"
+    validations:
+      required: false
+  - type: dropdown
+    id: cache
+    attributes:
+      label: Cache (ElastiCache for Valkey)
+      description: "In-memory cache."
+      options:
+        - "Small - 0.5 GiB memory (cache.t4g.micro)"
+        - "Medium - 3.09 GiB memory (cache.t4g.medium)"
+        - "Large - 6.38 GiB memory (cache.m7g.large)"
+    validations:
+      required: false
+  - type: dropdown
+    id: stream
+    attributes:
+      label: Data stream (Kinesis)
+      description: "High-volume event data. Each shard takes up to 1 MB or 1,000 records written per second."
+      options:
+        - "Small - 1 shard"
+        - "Medium - 2 shards"
+        - "Large - 4 shards"
+    validations:
+      required: false
+  - type: dropdown
+    id: bucket
+    attributes:
+      label: S3 bucket
+      description: "File storage. Always private and encrypted."
+      options:
+        - "Standard"
+        - "Versioned - keeps old copies of files"
+    validations:
+      required: false
+  - type: dropdown
+    id: queue
+    attributes:
+      label: SQS queue
+      description: "Background jobs. Comes with a dead-letter queue."
+      options:
+        - "Standard"
+        - "FIFO - keeps messages in order"
+    validations:
+      required: false
+  - type: dropdown
+    id: topic
+    attributes:
+      label: SNS topic
+      description: "Send one event to several consumers."
+      options:
+        - "Standard"
+        - "FIFO - keeps messages in order"
+    validations:
+      required: false
+  - type: dropdown
+    id: secret
+    attributes:
+      label: Secret (Secrets Manager)
+      description: "For API keys and passwords. The value is added later, never in this form."
+      options:
+        - "One empty secret"
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        ## Existing code
+  - type: input
+    id: source-repository
+    attributes:
+      label: Source repository
+      description: Optional. Leave empty to start from the service template. If filled in, also give a source commit.
+      placeholder: team-delta-golden-path/my-code
+    validations:
+      required: false
+  - type: input
+    id: source-commit
+    attributes:
+      label: Source commit
+      description: Optional. The full 40-character commit SHA from the source repository.
+    validations:
+      required: false

@@ -1,0 +1,63 @@
+# New service request form
+
+Developers use a GitHub issue form to request a new service, without raising a ticket.
+
+[Open the new service form](https://github.com/team-delta-golden-path/linkly-golden-path/issues/new?template=new-service.yml)
+
+## Example
+
+![New service request form](images/form-example.png)
+
+## How to request a service
+
+1. Open the form from the link above, or go to **Issues**, **New issue**, **New service**.
+2. Fill in the fields and submit.
+3. Wait for the comment on your issue.
+4. If the request needs changes, edit the issue. It is checked again.
+
+## Example request
+
+| Field | Example | Rules |
+| --- | --- | --- |
+| Service name | `link-preview` | 3 to 30 characters: lowercase letters, numbers and single hyphens. Starts with a letter, does not end with a hyphen, does not start with `linkly-` |
+| Team | `Links` | One of the teams in [teams.txt](teams.txt) |
+| AWS resources | `Medium` PostgreSQL database | Optional drop-down for each resource. Dev always uses the smallest size |
+| Source repository | left empty | Optional: `team-delta-golden-path/repository-name` |
+| Source commit | left empty | Full 40-character SHA. Give both source fields or neither |
+
+Every service goes to dev first, then to prod through a reviewed pull request.
+
+## Results
+
+| Label | Meaning |
+| --- | --- |
+| `new-service` | Added by the form |
+| `request-valid` | The request passed validation |
+| `request-invalid` | The request needs changes |
+
+Validation is the only step built so far, so nothing is created yet.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| [new-service.yml](../.github/ISSUE_TEMPLATE/new-service.yml) | The form |
+| [new-service-validate.yml](../.github/workflows/new-service-validate.yml) | Runs validation on the issue |
+| [new-service-tests.yml](../.github/workflows/new-service-tests.yml) | Runs the tests on pull requests |
+| [validate_request.py](scripts/validate_request.py) | Validation logic |
+| [test_validate_request.py](tests/test_validate_request.py) | Tests |
+| [teams.txt](teams.txt) | Allowed teams |
+
+The form and workflows stay under `.github` because GitHub only reads them from there.
+
+## Maintaining the form
+
+- Add a team in both `teams.txt` and the Team drop-down in the form.
+- Add a resource in the form and in `validate_request.py`.
+- The `new-service` label must exist in the repository.
+
+Run the tests from the repository root:
+
+```bash
+python3 -m unittest discover -s service-issue-form/tests
+```

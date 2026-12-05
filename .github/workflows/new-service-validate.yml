@@ -1,0 +1,30 @@
+name: Validate new service request
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  validate:
+    if: contains(github.event.issue.labels.*.name, 'new-service') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: new-service-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    outputs:
+      request: ${{ steps.validate.outputs.request }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the form and report on the issue
+        id: validate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 service-issue-form/scripts/validate_request.py
