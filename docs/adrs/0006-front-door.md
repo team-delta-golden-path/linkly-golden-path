@@ -1,4 +1,4 @@
-# ADR-0001: Use a GitHub issue form and GitHub Actions as the front door
+# ADR-0006: Use a GitHub issue form and GitHub Actions as the front door
 
 Status: Proposed  
 Date: 2026-12-04  
@@ -81,13 +81,13 @@ Trade-offs: By choosing this approach, we accept that there is no service catalo
 
 Risks: The primary risks associated with this decision are changes to the issue form syntax, automation that becomes hard to maintain, and a failed run leaving a service half built.
 
-Mitigations: These risks will be mitigated by keeping the form small, testing the scripts and following ADR-0004.
+Mitigations: These risks will be mitigated by keeping the form small, testing the scripts and following ADR-0010.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Issue form syntax changes during public preview | Low | Medium | Keep the form simple and test it after GitHub changes |
 | Scripts become hard to maintain | Medium | Medium | Small scripts, tests and written documentation |
-| A failed run leaves a half-built service | Medium | High | Resume design in ADR-0004 |
+| A failed run leaves a half-built service | Medium | High | Resume design in ADR-0010 |
 
 ## Cost implications
 
@@ -103,4 +103,4 @@ Prices are list prices checked on 2026-12-04 and should be confirmed before appr
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
 - TEAMDELTA-13: Build the new-service issue form
-- ADR-0004: Resume failed new-service requests from where they stopped
+- ADR-0010: Resume failed new-service requests from where they stopped
