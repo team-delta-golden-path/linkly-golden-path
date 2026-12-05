@@ -67,7 +67,7 @@ This approach was chosen over the alternatives because it gives the shortest rev
 | Force-pushes and branch deletion | Blocked |
 | Merge method | Squash merge only, so history stays one commit per pull request |
 | Status checks | Required once CI exists for the repository (TBD per repository) |
-| Bypass | Nobody, including owners. TBD: break-glass procedure if `main` must be fixed urgently |
+| Bypass | Nobody, including owners. One exception is proposed in ADR-0010 and is not in force until the team, including the head of security, agrees it: a dedicated GitHub App on main in linkly-gitops only, used by the front door to write the dev entry for a new service. Prod still changes only through a reviewed pull request. TBD: break-glass procedure if `main` must be fixed urgently |
 | Merged branches | Deleted automatically |
 
 ## Consequences

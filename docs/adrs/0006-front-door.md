@@ -1,4 +1,4 @@
-# ADR-0001: Use a GitHub issue form and GitHub Actions as the front door
+# ADR-0006: Use a GitHub issue form and GitHub Actions as the front door
 
 Status: Proposed  
 Date: 2026-12-04  
@@ -65,13 +65,16 @@ A custom command-line tool was also rejected, because we would have to build it 
 
 We have decided to use a GitHub issue form for requests and GitHub Actions for the automation.
 
-1. A developer submits the form, which adds the `new-service` label.
-2. A workflow validates the fields.
-3. The automation opens a request pull request, where the Terraform plan and the build and security checks run.
-4. A second reviewer approves and merges.
-5. The automation applies the Terraform and finishes setting up the service.
+1. A developer submits the form, which adds the `new-service` label. A source repository and commit are optional. If both are empty, the service starts from the service template.
+2. A workflow validates the fields, checks the developer belongs to the team and checks the service name is free.
+3. The automation opens a request pull request, where the Terraform checks, Checkov and the Terraform plan run. Any code the developer gave is also built and scanned, with no secrets, and is not published.
+4. The workflow waits up to 30 minutes for a second reviewer to approve, then merges.
+5. The automation applies the Terraform, which creates the AWS resources and the service repository, then commits the service settings and any developer code to it.
+6. The shared build workflow builds and scans the image, creates the software bill of materials, publishes the image and signs it. A critical finding blocks deployment.
+7. The automation pushes the dev entry to main in linkly-gitops, and Argo CD deploys to dev. This needs the exception to ADR-0003 described in ADR-0010.
+8. After testing, a person runs the workflow with Dev tested selected. It opens a prod pull request, which someone other than the requester must approve, then merges it and verifies prod.
 
-This approach was chosen over the alternative because it meets the CTO's request for nothing fancy, adds no new application to host or patch, and keeps everything reviewable in Git. Backstage would solve problems Linkly has not asked us to solve yet.
+This approach was chosen over the alternative because it meets the CTO's request for nothing fancy, adds no new application to host or patch, and keeps requests and prod changes reviewable in Git. Backstage would solve problems Linkly has not asked us to solve yet.
 
 ## Consequences
 
@@ -81,13 +84,13 @@ Trade-offs: By choosing this approach, we accept that there is no service catalo
 
 Risks: The primary risks associated with this decision are changes to the issue form syntax, automation that becomes hard to maintain, and a failed run leaving a service half built.
 
-Mitigations: These risks will be mitigated by keeping the form small, testing the scripts and following ADR-0004.
+Mitigations: These risks will be mitigated by keeping the form small, testing the scripts and following ADR-0010.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Issue form syntax changes during public preview | Low | Medium | Keep the form simple and test it after GitHub changes |
 | Scripts become hard to maintain | Medium | Medium | Small scripts, tests and written documentation |
-| A failed run leaves a half-built service | Medium | High | Resume design in ADR-0004 |
+| A failed run leaves a half-built service | Medium | High | Resume design in ADR-0010 |
 
 ## Cost implications
 
@@ -103,4 +106,4 @@ Prices are list prices checked on 2026-12-04 and should be confirmed before appr
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
 - TEAMDELTA-13: Build the new-service issue form
-- ADR-0004: Resume failed new-service requests from where they stopped
+- ADR-0010: Resume failed new-service requests from where they stopped

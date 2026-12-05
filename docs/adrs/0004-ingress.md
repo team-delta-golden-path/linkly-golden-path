@@ -1,4 +1,4 @@
-# ADR-0002: Expose services through an NLB with Traefik and cert-manager
+# ADR-0004: Expose services through an NLB with Traefik and cert-manager
 
 Status: Proposed  
 Date: 2026-12-04  
@@ -106,4 +106,4 @@ Traffic above one capacity unit, data transfer, EKS compute and Auto Mode fees a
 ## References
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
-- ADR-0003: Generate Argo CD Applications with ApplicationSets
+- ADR-0005: Generate Argo CD Applications with ApplicationSets
