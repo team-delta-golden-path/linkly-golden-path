@@ -6,7 +6,7 @@ Our plan estimates about **17 minutes** of automated work, leaving 13 minutes of
 
 | # | Step | What happens | Estimate | Measured |
 | --- | --- | --- | --- | --- |
-| 1 | Request | Developer fills in the new-service issue form (name, team, environments, and optionally a source repo and commit) | 2 min | |
+| 1 | Request | Developer fills in the new-service issue form (name, team, and optionally AWS resources and a source repo and commit) | 2 min | |
 | 2 | Validate | GitHub Actions checks the form: allowed team, name format, name not taken. Posts the result on the issue | 1 min | |
 | 3 | Checks and approval | Request pull request runs the Terraform checks, Checkov and plan, then waits for a second person to approve | TBD | |
 | 4 | Create repo | Terraform creates the AWS resources and a new repo from the service template, with the shared pipeline already wired in | 1 min | |

@@ -190,7 +190,7 @@ Pushing the dev entry needs an exception to ADR-0003, which allows no bypass. It
 | 1. Request to dev | A new request on the form | Checks, waits for approval, creates the service, waits for the signed image and deploys to dev | 1 to 27 | Dev is verified and the developer is told |
 | 2. Dev to prod | A person runs the workflow with the issue number and selects Dev tested | Opens the prod pull request, waits for approval, merges and verifies prod | 28 to 37 | Prod is verified and the issue is closed |
 
-If the form did not ask for prod, the first run closes the issue.
+Every service goes to dev and then to prod, so the first run leaves the issue open for the second.
 
 ### Waiting for approval
 
@@ -299,13 +299,13 @@ First run, request to dev:
 | 24 | Verify the application, HTTPS and dashboard in dev | Yes | The application is ready, the address returns 200 and the dashboard exists | Check again |
 | 25 | Tell the developer the address and dashboard | Yes | The notice exists | Update the one status comment |
 | 26 | Mark the request as deployed to dev | Yes | The issue has the label | Add it once |
-| 27 | End the run, closing the issue if prod was not asked for | Yes | The issue is in the expected state | A later run changes nothing |
+| 27 | End the run, leaving the issue open for prod | Yes | The issue is open and marked as deployed to dev | A later run changes nothing |
 
 Second run, dev to prod:
 
 | # | Step | Demo | Already done when | On re-run or resume |
 | --- | --- | --- | --- | --- |
-| 28 | Check the inputs and who started the run | Later | Always runs again | The requester or a platform engineer, Dev tested selected and prod asked for |
+| 28 | Check the inputs and who started the run | Later | Always runs again | The requester or a platform engineer, and Dev tested selected |
 | 29 | Check steps 1 to 27 and skip what is done | Later | Every check passes | If anything is missing or differs, stop |
 | 30 | Confirm dev is healthy and note its image digest | Later | Always runs again | An unhealthy dev stops the run |
 | 31 | Record who selected Dev tested | Later | The record for this digest exists | Add it once |
