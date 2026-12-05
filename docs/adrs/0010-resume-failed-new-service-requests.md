@@ -33,7 +33,7 @@ The key considerations influencing this decision are:
 
 ## Options considered
 
-There are three questions: where request progress is stored (options 1 to 4), how the dev and prod entries reach linkly-gitops (options 5 to 7) and how the pipeline handles waiting (options 8 to 10).
+There are four questions: where request progress is stored (options 1 to 4), how the dev and prod entries reach linkly-gitops (options 5 to 7), how the pipeline handles waiting (options 8 to 10) and how the service repository is created (options 11 and 12).
 
 ### Option 1: Store progress on the GitHub issue, using labels and one status comment
 
@@ -85,6 +85,16 @@ There are three questions: where request progress is stored (options 1 to 4), ho
 - **Pros:** Nothing runs while waiting.
 - **Cons:** More triggers, including one passed from linkly-gitops; a request shows as more runs.
 
+### Option 11: The pipeline creates the service repository by calling the GitHub API
+
+- **Pros:** One call to make and check; no Terraform state to keep for repositories.
+- **Cons:** The repository and its settings are not defined as code or shown in the plan.
+
+### Option 12: Terraform creates the service repository
+
+- **Pros:** The repository, team access and branch rules are code and appear in the plan the reviewer approves.
+- **Cons:** Needs state that survives teardown; branch rules need a second apply; a half-finished apply may need an import.
+
 ### Comparison
 
 Progress storage:
@@ -117,6 +127,16 @@ Handling waits:
 | Few actions | Yes | Yes, one manual run | Partly |
 | Cost (eu-west-2) | TBD, long waits or GitHub Enterprise | Up to 30 paid minutes per request beyond the allowance | $0 while waiting |
 
+Creating the service repository:
+
+| Driver | Option 11: GitHub API | Option 12: Terraform |
+| --- | --- | --- |
+| Safe resume | Yes, with a marker check | Yes, with a marker check and an import if state is missing |
+| Reviewed and on record | Partly, settings are not in the plan | Yes, shown in the plan |
+| Nothing done by hand | Yes | Partly, an import may need a platform engineer |
+| Simple to maintain | Yes | Partly, state and two applies |
+| Cost (eu-west-2) | $0 extra per month | TBD, state storage |
+
 ## Decision
 
 We have decided to:
@@ -124,8 +144,9 @@ We have decided to:
 1. **Show request progress on the GitHub issue, and decide what is already done by checking the real systems** (option 1).
 2. **Have the pipeline push both the dev and prod entries straight to main in linkly-gitops** (option 5).
 3. **Have the first run wait up to 30 minutes for approval and carry on to dev, then have a person start a second run with Dev tested selected to deploy to prod** (option 9).
+4. **Create the service repository, its team access and its branch rules with Terraform** (option 12).
 
-Option 1 adds nothing to run and does not rely on a stored note being correct. Option 5 was chosen over reviewed pull requests because prod receives the same image that was approved and then tested in dev, and a person deliberately starts the prod run, so we do not ask for a second approval. Option 9 was chosen because a prompt approval needs no restart, while testing, which has no fixed length, holds nothing open. We did not add a rule that a second person must start the prod run.
+Option 1 adds nothing to run and does not rely on a stored note being correct. Option 5 was chosen over reviewed pull requests because prod receives the same image that was approved and then tested in dev, and a person deliberately starts the prod run, so we do not ask for a second approval. Option 9 was chosen because a prompt approval needs no restart, while testing, which has no fixed length, holds nothing open. We did not add a rule that a second person must start the prod run. Option 12 was chosen over calling the GitHub API because the reviewer then sees the repository and its settings in the plan, and they are managed in the same way as the AWS resources.
 
 Option 5 is an exception to ADR-0003, which also describes promotion to prod as a pull request, as does 0005-gitops.md. It must be agreed by the team, including the head of security, before it is built. If prod without review is not agreed, we will use option 6.
 
@@ -172,6 +193,21 @@ These safeguards lower the risk but do not remove it.
 
 The person gives the issue number and selects Dev tested. As with /retry, they must be the requester or a platform engineer. The pipeline can check that dev is healthy and that the image is unchanged, but it cannot check that testing happened. It records who selected Dev tested, when and for which image.
 
+### Creating the service repository with Terraform
+
+The plan on the request pull request shows the repository, its team access and its branch rules. They are applied in two stages, because branch rules would otherwise block adding the developer's code.
+
+| Stage | Step | What it does |
+| --- | --- | --- |
+| First apply | 20 | Creates the repository from the service template, with the marker in its description, and gives the team access |
+| Add the code | 21 and 22 | The pipeline adds the approved commit and service files, as this is not a job for Terraform |
+| Second apply | 23 | Switches on ownership and branch rules |
+
+- Service repositories are kept in Terraform state that the teardown between work sessions never destroys
+- Repositories are set to be archived rather than deleted on destroy, and accidental destroys are blocked
+- Once branch rules are on, a resume never runs the first stage in a way that switches them off
+- The GitHub App key used by Terraform is available only to workflows running from main, and developer code never runs where it is available
+
 ### Standard resources
 
 Every service gets a standard set of resources from a shared Terraform module, filled in from the form. The pipeline does not work out resources from application code. Additional resources are requested through a separate reviewed pull request. The standard list is TBD.
@@ -182,7 +218,7 @@ Every service gets a standard set of resources from a shared Terraform module, f
 | --- | --- |
 | Request branch | request/{issue-number} |
 | Service configuration file | Records the issue number |
-| Service repository | linkly-request:#{issue-number} in the description, set in the same call that creates the repository |
+| Service repository | linkly-request:#{issue-number} in the description, set by Terraform when it creates the repository |
 | AWS resources | A tag holding the issue number |
 | Container image | Tag request-{issue-number}-{short-commit} |
 | Dev and prod entry commits | The issue number in the commit message |
@@ -207,7 +243,7 @@ First run, request to dev:
 | 6 | Open the request pull request, reserving the name | A pull request with the current inputs is open or merged | Never open a second one. Closed without merging means rejected |
 | 7 | Terraform format and validation checks | Pass on the latest commit | Results for an older commit do not count |
 | 8 | Checkov scan | Passes on the latest commit | A policy failure is permanent |
-| 9 | Terraform plan | A plan exists for the latest commit | Plan again if the commit changes |
+| 9 | Terraform plan for the AWS resources and service repository | A plan exists for the latest commit | Plan again if the commit changes |
 | 10 | Fetch the developer's code | Nothing to check, fetch again if needed | Use the exact commit |
 | 11 | Build the image with no secrets | The holding area has the image for this request and commit | If missing, run steps 10 to 14 again |
 | 12 | Trivy scan | The held image passed | A critical finding is permanent |
@@ -216,12 +252,12 @@ First run, request to dev:
 | 15 | Publish check results on the pull request | One results comment matches the latest commit | Update it instead of adding more |
 | 16 | Wait for approval, up to 30 minutes | The latest commit is approved, or the pull request is merged | Wait again. Never skip this step |
 | 17 | Merge the approved pull request | The pull request is merged | Merge only if approved and checks pass |
-| 18 | Terraform apply | A fresh plan of the merged commit shows no changes | A resource missing from state needs an import |
+| 18 | Terraform apply for the AWS resources | A fresh plan of the merged commit shows no changes | A resource missing from state needs an import |
 | 19 | Verify the AWS resources | The required resources exist as configured | Do not rely only on the apply finishing |
-| 20 | Create the service repository from the template | The repository exists, carries this request's marker and has a commit on main | A repository without the marker is never touched |
+| 20 | First Terraform apply for the repository: create it from the template and give team access | The repository is in state, carries this request's marker and has a commit on main | Import a marked repository missing from state. A repository without the marker is never touched |
 | 21 | Add the developer's code | Main holds a commit that records the approved source commit | How their code combines with the template is TBD |
 | 22 | Apply service-specific configuration | Required files hold the expected values | Fix only what is missing or wrong |
-| 23 | Configure ownership, access and branch rules | Team access and rules match the intended settings | Check each setting, as this step can stop part way |
+| 23 | Second Terraform apply: switch on ownership and branch rules | A fresh plan of the repository shows no changes | Apply again, as this step can stop part way |
 | 24 | Scan, publish to the service's ECR repository and sign | The expected image digest is there with its SBOM and signature | Trivy runs again, then the approved image is copied across. Sign last |
 | 25 | Push the dev entry to main in linkly-gitops | The dev entry on main has the expected values | Push only if missing or different. Never force push or overwrite a newer image tag |
 | 26 | Wait for the dev deployment | The Argo CD Application is Synced to the expected revision and Healthy | Wait and check only |
@@ -277,7 +313,8 @@ We chose a new run over GitHub's re-run button because a re-run uses the same co
 | The pull request is closed without merging | End the run. Nothing is provisioned and the name is released |
 | A new source commit or a wider Terraform plan is needed after approval | A new pull request or approval is required |
 | Terraform stops part way | Apply again. Import a resource missing from state. A platform engineer unlocks only when no run is active |
-| The run dies after creating the service repository | The marker identifies it. See the worked case below |
+| The run dies after creating the service repository | The state and marker identify it. See the worked case below |
+| The repository exists but is missing from Terraform state | Check the marker, import it and plan again |
 | Adding code or settings stops part way | Check each item and complete only what is missing |
 | The scan before publishing finds a new critical issue | Nothing is published or deployed. A new source commit and approval are needed |
 | A push to linkly-gitops is rejected because main moved | Fetch, apply the change again and retry without force |
@@ -291,16 +328,17 @@ We chose a new run over GitHub's re-run button because a re-run uses the same co
 
 ### Worked case: the automation dies right after creating the repository
 
-The repository exists, but the run ended before recording it. On /retry, steps 1 to 19 are checked and skipped where done. At step 20 the pipeline looks for the repository:
+The repository exists, but the run ended before recording it. On /retry, steps 1 to 19 are checked and skipped where done. At step 20 the pipeline looks in Terraform state and in GitHub:
 
 | What it finds | What it does |
 | --- | --- |
-| No repository | Creates it, with the marker |
-| This request's marker and a commit on main | Keeps it, corrects the status comment and continues |
+| No repository | Applies, creating it with the marker |
+| In state, with this request's marker and a commit on main | Keeps it, corrects the status comment and continues |
+| Not in state, but carrying this request's marker | Imports it, plans again and continues. A locked state needs a platform engineer first |
 | This request's marker but still empty | Waits, then fails with a message if it stays empty |
 | No marker, or another request's marker | Stops, changes nothing and asks a platform engineer |
 
-The result is one repository and no duplicate. The marker is set in the creating call, so there is no gap in which the repository exists unmarked.
+The result is one repository and no duplicate. The marker is set when the repository is created, and it is checked before any import.
 
 ### Problems found while designing
 
@@ -313,7 +351,9 @@ Nothing has been built or tested yet. These problems were found during design.
 | Approval may take longer than the wait | The run ends cleanly and /retry continues |
 | An edited workflow on another branch could use the bypass key | The key is available only to runs from main |
 | A newer waiting run can replace an older one | The concurrency group is set to queue |
-| A repository can be created without the run recording it | The marker is set in the creating call |
+| A repository can be created without the run recording it | The marker is set at creation and checked before an import |
+| Branch rules would block adding the code | Terraform applies the repository in two stages |
+| Teardown could remove service repositories | Their state is kept out of the teardown, and destroy archives |
 | Unapproved code could reach secrets while being built | It is built in a job with none |
 
 ## Consequences
@@ -331,6 +371,7 @@ Nothing has been built or tested yet. These problems were found during design.
 | A completion check says done when it is not | Medium | High | Check the real system, and test by stopping the run after each step |
 | Unapproved code reaches secrets | Low | High | Build in a job with no secrets, and keep upload separate |
 | The status comment or marker is edited | Low | Medium | Real systems decide what is done. A missing marker stops the run |
+| A destroy or teardown removes a service repository | Low | High | Separate state, archive on destroy and destroys blocked |
 | Terraform is interrupted and needs an unlock or import | Medium | Medium | Written runbook for a platform engineer |
 | A request is never resumed or never sent to prod | Medium | Medium | The issue stays open and shows its state. Clean-up is TBD |
 | The developer's code does not fit the shared pipeline | Medium | Medium | State what a repository must contain |
@@ -352,6 +393,7 @@ Amara's position is that "Fast is fine. Fast and unreviewed is not" (ADR-0003). 
 | Will organisation-wide branch rules block adding the first commit to a new service repository? | TBD |
 | Where do service configuration files live, and how do form team names map to GitHub teams? | TBD |
 | How is the service repository's own pipeline stopped from building the first commit a second time? | TBD |
+| Where is the repository Terraform state kept, and who owns that module? | TBD |
 | How are later releases of an existing service deployed? | TBD |
 | How are abandoned requests cleaned up, and how long are held images kept? | TBD |
 
@@ -383,8 +425,9 @@ The expected cost implications of this decision are small. Final usage is TBD un
 - [GitHub: Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
 - [GitHub: Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency)
 - [GitHub: Re-run workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
-- [GitHub: REST API for repositories, including creation from a template](https://docs.github.com/en/rest/repos/repos)
+- [GitHub: REST API for repositories](https://docs.github.com/en/rest/repos/repos)
 - [GitHub: About the GITHUB_TOKEN](https://docs.github.com/en/actions/automating-your-workflow-with-github-actions/authenticating-with-the-github_token)
+- [Terraform GitHub provider: github_repository](https://github.com/terraform-providers/terraform-provider-github/blob/master/website/docs/r/repository.html.markdown)
 - [Terraform: State locking](https://developer.hashicorp.com/terraform/language/v1.16.x/state/locking)
 - [Amazon ECR: Preventing image tags from being overwritten](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html)
 - [Amazon ECR pricing](https://aws.amazon.com/ecr/pricing/)
