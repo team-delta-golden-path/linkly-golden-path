@@ -7,10 +7,12 @@ resource "aws_s3_bucket" "terraform_state" {
   }
 
   tags = {
+    Team        = "Platform"
+    Service     = "Terraform"
     Environment = each.key
+    CostCentre  = "Platform"
   }
 }
-
 resource "aws_s3_bucket_versioning" "terraform_state" {
   for_each = aws_s3_bucket.terraform_state
   bucket   = each.value.id
