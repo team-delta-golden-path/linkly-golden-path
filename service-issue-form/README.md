@@ -8,6 +8,8 @@ Developers use a GitHub issue form to request a new service, without raising a t
 
 ![New service request form](images/form-example.png)
 
+![New service request form, continued](images/form-example-1.png)
+
 ## How to request a service
 
 1. Open the form from the link above, or go to **Issues**, **New issue**, **New service**.
