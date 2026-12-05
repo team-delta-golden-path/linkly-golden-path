@@ -7,9 +7,10 @@ resource "aws_s3_bucket" "terraform_state" {
   }
 
   tags = {
-    Team        = "Platform"
-    Environment = each.key
-    CostCentre  = "Platform"
+    team          = "shared"
+    service       = "shared-infra"
+    environment   = each.key
+    "cost-centre" = "shared"
   }
 }
 
