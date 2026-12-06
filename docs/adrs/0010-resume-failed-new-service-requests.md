@@ -1,6 +1,6 @@
 # ADR-0010: Resume failed new-service requests from where they stopped
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Author(s):** Humdaan Rafique
 - **Ticket:** TEAMDELTA-5

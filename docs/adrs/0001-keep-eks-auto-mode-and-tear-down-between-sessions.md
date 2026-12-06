@@ -1,6 +1,6 @@
 # ADR-0001: Keep EKS Auto Mode, and run the platform only during work sessions
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 - **Author(s):** Momo
 - **Ticket:** TEAMDELTA-4

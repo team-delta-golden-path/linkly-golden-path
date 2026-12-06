@@ -1,6 +1,6 @@
 # ADR-0007: Use a regional NAT gateway
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-3
