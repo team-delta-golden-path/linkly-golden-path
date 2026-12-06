@@ -9,8 +9,7 @@ module "github_oidc" {
   github_repos = ["linkly-platform", "linkly-golden-path"]
 
   tags = {
-    Team       = "Platform"
-    Service    = "github-oidc"
-    CostCentre = "Platform"
+    Team       = "platform"
+    Component  = "identity"
   }
 }
