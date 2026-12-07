@@ -55,7 +55,7 @@ RESOURCES = {
 
 MAX_RESOURCES = 20
 SAFE_WORD = re.compile(r"[a-z0-9-]{1,30}")  # the only kind of typed value that is shown back in a message
-# The platform repository's Terraform modules, one folder per resource. Set by the workflow.
+# This repository's Terraform modules (terraform/modules), one folder per resource. Set by the workflow.
 MODULES_DIR_ENV = "MODULES_DIR"
 
 HEADINGS = ("Service name", "Team", "AWS resources", "Source repository", "Source commit")
@@ -65,7 +65,7 @@ def available_modules(path=None):
     """Names of the resources the platform can build: one folder with Terraform files per module."""
     path = Path(path or os.environ.get(MODULES_DIR_ENV, ""))
     if not path.is_dir():
-        raise RuntimeError(f"Terraform modules folder not found. Set {MODULES_DIR_ENV} to the platform's modules folder.")
+        raise RuntimeError(f"Terraform modules folder not found. Set {MODULES_DIR_ENV} to the modules folder.")
     return sorted(folder.name for folder in path.iterdir() if folder.is_dir() and any(folder.glob("*.tf")))
 
 

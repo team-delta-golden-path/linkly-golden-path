@@ -23,7 +23,7 @@ Developers use a GitHub issue form to request a new service, without raising a t
 | --- | --- | --- |
 | Service name | `link-preview` | 3 to 30 characters: lowercase letters, numbers and single hyphens. Starts with a letter, does not end with a hyphen, does not start with `linkly-` |
 | Team | `Links` | One of the teams in [teams.txt](teams.txt) |
-| AWS resources | `postgres, medium` and `queue`, one per line | Optional. A resource name, then optionally a comma and a size or type. Only resources with a Terraform module in linkly-platform are accepted. Dev always uses the smallest size |
+| AWS resources | `postgres, medium` and `queue`, one per line | Optional. A resource name, then optionally a comma and a size or type. Only resources with a Terraform module in `terraform/modules` are accepted. Dev always uses the smallest size |
 | Source repository | left empty | Optional: `team-delta-golden-path/repository-name` |
 | Source commit | left empty | Full 40-character SHA. Give both source fields or neither |
 
@@ -41,7 +41,7 @@ Type one resource per line. A size or type after a comma is optional, and the fi
 | `queue`, `topic` | `standard`, `fifo` |
 | `secret` | none |
 
-A resource is only accepted if linkly-platform has a Terraform module folder for it in `terraform/modules/<resource>`. Typing `queue` passes. Typing `redshift` fails with a message that says there is no module and lists what is available.
+A resource is only accepted if this repository has a Terraform module folder for it in `terraform/modules/<resource>`. Typing `queue` passes. Typing `redshift` fails with a message that says there is no module and lists what is available.
 
 ## Results
 
@@ -69,8 +69,7 @@ The form and workflows stay under `.github` because GitHub only reads them from 
 ## Maintaining the form
 
 - Add a team in both `teams.txt` and the Team drop-down in the form.
-- Add a resource by building its Terraform module in linkly-platform (`terraform/modules/<resource>`) and adding its sizes to `RESOURCES` in `validate_request.py`. The form itself does not change.
-- The validate workflow reads linkly-platform with a read-only token stored as the repository secret `PLATFORM_REPO_READ_TOKEN`.
+- Add a resource by building its Terraform module in `terraform/modules/<resource>` and adding its sizes to `RESOURCES` in `validate_request.py`. The form itself does not change.
 - The `new-service` label must exist in the repository.
 
 Run the tests from the repository root:

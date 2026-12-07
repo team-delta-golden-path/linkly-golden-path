@@ -22,19 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The platform repository is private, so this needs a read-only token for it (see service-issue-form/README.md).
-      - name: Fetch the platform's Terraform modules
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: team-delta-golden-path/linkly-platform
-          path: platform
-          sparse-checkout: terraform/modules
-          token: ${{ secrets.PLATFORM_REPO_READ_TOKEN }}
-          persist-credentials: false
       - name: Check the form and report on the issue
         id: validate
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          MODULES_DIR: platform/terraform/modules
+          MODULES_DIR: terraform/modules
         run: python3 service-issue-form/scripts/validate_request.py
