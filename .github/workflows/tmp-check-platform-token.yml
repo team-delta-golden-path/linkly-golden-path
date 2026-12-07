@@ -1,0 +1,50 @@
+# TEMPORARY (TEAMDELTA-27): proves the GitHub App token can read linkly-platform. Delete before merging.
+name: TEMP check platform token
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/tmp-check-platform-token.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create a read-only token for linkly-platform
+        id: platform-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PLATFORM_READER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_READER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-platform
+          permission-contents: read
+      - name: Fetch linkly-platform terraform folder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/linkly-platform
+          path: platform
+          sparse-checkout: terraform
+          token: ${{ steps.platform-token.outputs.token }}
+          persist-credentials: false
+      - name: Show what was read
+        run: |
+          echo "Folders in platform/terraform:"
+          ls platform/terraform
+      - name: Check the validator copes with the modules folder
+        env:
+          MODULES_DIR: platform/terraform/modules
+        run: |
+          python3 -c "
+          import sys
+          sys.path.insert(0, 'service-issue-form/scripts')
+          import validate_request as vr
+          print('Modules found:', vr.available_modules())
+          "
