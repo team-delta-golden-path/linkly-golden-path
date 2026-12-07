@@ -4,15 +4,15 @@ Every AWS resource must have the tags below, so we can see where our AWS costs c
 
 ## Tag keys and allowed values
 
-| Key | Allowed values |
-|---|---|
-| `Team` | `platform`, `links`, `analytics`, `accounts`, `growth`, `integrations`, `mobile` |
-| `Service` | The service name from the front door, or `platform` for shared infrastructure |
-| `CostCentre` | Same as `Team` until Linkly gives us finance cost centre codes (ADR-0013) |
-| `Component` | `networking`, `cluster`, `identity`, `terraform-state` |
-| `Environment` | `dev`, `prod` |
-| `Project` | `linkly` |
-| `ManagedBy` | `terraform` |
+| Key | Allowed values | Example |
+|---|---|---|
+| `Team` | `platform`, `links`, `analytics`, `accounts`, `growth`, `integrations`, `mobile` | `analytics` |
+| `Service` | The service name from the front door, or `platform` for shared infrastructure | `click-worker` |
+| `CostCentre` | Same as `Team` until Linkly gives us finance cost centre codes (ADR-0013) | `analytics` |
+| `Component` | `networking`, `cluster`, `identity`, `terraform-state` (platform infrastructure only) | `networking` |
+| `Environment` | `dev`, `prod` | `dev` |
+| `Project` | `linkly` | `linkly` |
+| `ManagedBy` | `terraform` | `terraform` |
 
 - `Team = platform` is for the infrastructure the platform team runs. Resources a squad requests use that squad's name.
 - `ManagedBy = terraform` shows the resource is managed through our code. A resource without it was created some other way, e.g. by hand in the console.
@@ -31,6 +31,73 @@ Every AWS resource must have the tags below, so we can see where our AWS costs c
 | None of the above | Ask the team and add a new component to this file in a PR |
 
 Supporting resources, such as security groups, use the component of the resource they protect. For example, the nodes' security group is `cluster`.
+
+## Examples
+
+Full tag sets for real resources. Copy the row closest to what you are building.
+
+### Platform infrastructure
+
+| Resource | `Team` | `Service` | `CostCentre` | `Component` | `Environment` | `Project` | `ManagedBy` |
+|---|---|---|---|---|---|---|---|
+| Dev VPC | `platform` | `platform` | `platform` | `networking` | `dev` | `linkly` | `terraform` |
+| Prod NAT gateway | `platform` | `platform` | `platform` | `networking` | `prod` | `linkly` | `terraform` |
+| Dev EKS cluster | `platform` | `platform` | `platform` | `cluster` | `dev` | `linkly` | `terraform` |
+| Security group for the dev nodes | `platform` | `platform` | `platform` | `cluster` | `dev` | `linkly` | `terraform` |
+| State bucket `linkly-dev-tfstate` | `platform` | `platform` | `platform` | `terraform-state` | `dev` | `linkly` | `terraform` |
+| GitHub OIDC provider (shared by both environments) | `platform` | `platform` | `platform` | `identity` | none | `linkly` | `terraform` |
+
+### Resources a squad asks for
+
+Squad resources do not get `Component`. `Team` and `CostCentre` are the squad that owns the service, and `Service` is the service name from the front door request.
+
+| Resource | `Team` | `Service` | `CostCentre` | `Environment` | `Project` | `ManagedBy` |
+|---|---|---|---|---|---|---|
+| SQS queue for `click-worker` in dev | `analytics` | `click-worker` | `analytics` | `dev` | `linkly` | `terraform` |
+| IAM role `svc-click-worker-dev` (ADR-0012) | `analytics` | `click-worker` | `analytics` | `dev` | `linkly` | `terraform` |
+| PostgreSQL database for `link-api` in prod | `links` | `link-api` | `links` | `prod` | `linkly` | `terraform` |
+| S3 bucket for `campaigns` in dev | `growth` | `campaigns` | `growth` | `dev` | `linkly` | `terraform` |
+| Log group for `partner-api` in prod (ADR-0008) | `integrations` | `partner-api` | `integrations` | `prod` | `linkly` | `terraform` |
+
+### In Terraform
+
+`Environment`, `Project` and `ManagedBy` come from the provider's `default_tags`, so a module call only passes the rest:
+
+```hcl
+# Platform infrastructure: environments/dev/main.tf
+module "vpc" {
+  source = "../../modules/vpc"
+  # ...
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "networking"
+  }
+}
+
+# A squad resource created through the front door
+module "click_worker_queue" {
+  source = "../../modules/sqs-queue"
+  # ...
+  tags = {
+    Team       = "analytics"
+    Service    = "click-worker"
+    CostCentre = "analytics"
+  }
+}
+```
+
+### Common mistakes
+
+| Wrong | Right | Why |
+|---|---|---|
+| `Team = Analytics` | `Team = analytics` | Values are lowercase, exactly as in the table above. Cost Explorer treats `Analytics` and `analytics` as different values |
+| `team = analytics` | `Team = analytics` | Keys are case-sensitive too |
+| `Service = click-worker-dev` | `Service = click-worker`, `Environment = dev` | The environment has its own tag |
+| `CostCentre = CC-1001` | `CostCentre = analytics` | Squad names until Linkly gives us finance codes |
+| `Component = cluster` on a squad's queue | No `Component` | `Component` is for platform infrastructure only |
+| `Service` missing on a squad's bucket | `Service = campaigns` | Without it we cannot show cost per service |
 
 ## How tags are applied
 

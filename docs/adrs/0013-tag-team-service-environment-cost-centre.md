@@ -72,15 +72,17 @@ Add `Service` only, and treat `Team` as the cost centre.
 
 We have decided to **add `Service` and `CostCentre` to the tagging standard, with `CostCentre` set to the owning squad's name** (Option 1). It meets Linkly's requirement now, and changing to finance codes later is a change to one mapping, not a retag of every resource by hand.
 
-| Key | Allowed values | Set by |
-| --- | --- | --- |
-| `Team` | `platform`, `links`, `analytics`, `accounts`, `growth`, `integrations`, `mobile` | Module `tags` input |
-| `Service` | The service name from the front door, or `platform` for shared infrastructure | Module `tags` input |
-| `Environment` | `dev`, `prod` | Provider `default_tags` |
-| `CostCentre` | Same as `Team` until Linkly gives us finance codes | Module `tags` input, from the squad mapping |
-| `Component` | As in `docs/tagging.md` (platform infrastructure only) | Module `tags` input |
-| `Project` | `linkly` | Provider `default_tags` |
-| `ManagedBy` | `terraform` | Provider `default_tags` |
+| Key | Allowed values | Example | Set by |
+| --- | --- | --- | --- |
+| `Team` | `platform`, `links`, `analytics`, `accounts`, `growth`, `integrations`, `mobile` | `analytics` | Module `tags` input |
+| `Service` | The service name from the front door, or `platform` for shared infrastructure | `click-worker` | Module `tags` input |
+| `Environment` | `dev`, `prod` | `dev` | Provider `default_tags` |
+| `CostCentre` | Same as `Team` until Linkly gives us finance codes | `analytics` | Module `tags` input, from the squad mapping |
+| `Component` | As in `docs/tagging.md` (platform infrastructure only) | `networking` (dev VPC) | Module `tags` input |
+| `Project` | `linkly` | `linkly` | Provider `default_tags` |
+| `ManagedBy` | `terraform` | `terraform` | Provider `default_tags` |
+
+Worked examples for real resources, including a squad's queue and the dev VPC, are in `docs/tagging.md`.
 
 How per-team cost is shown:
 
