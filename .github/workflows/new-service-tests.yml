@@ -5,7 +5,6 @@ on:
     paths:
       - ".github/ISSUE_TEMPLATE/new-service.yml"
       - "service-issue-form/**"
-      - "terraform/modules/**"
       - ".github/workflows/new-service-*.yml"
 
 permissions:

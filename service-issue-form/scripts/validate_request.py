@@ -55,7 +55,7 @@ RESOURCES = {
 
 MAX_RESOURCES = 20
 SAFE_WORD = re.compile(r"[a-z0-9-]{1,30}")  # the only kind of typed value that is shown back in a message
-# This repository's Terraform modules (terraform/modules), one folder per resource. Set by the workflow.
+# The platform repository's Terraform modules (terraform/modules), one folder per resource. Set by the workflow.
 MODULES_DIR_ENV = "MODULES_DIR"
 
 HEADINGS = ("Service name", "Team", "AWS resources", "Source repository", "Source commit")
