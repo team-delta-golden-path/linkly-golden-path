@@ -1,6 +1,6 @@
 # ADR-0011: Sign container images with cosign keyless and verify with Kyverno
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-14

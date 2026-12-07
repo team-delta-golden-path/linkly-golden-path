@@ -1,6 +1,6 @@
 # ADR-0004: Expose services through an NLB with Traefik and cert-manager
 
-Status: Proposed  
+Status: Accepted  
 Date: 2026-12-04  
 Author(s): Humdaan Rafique  
 Ticket: TEAMDELTA-2

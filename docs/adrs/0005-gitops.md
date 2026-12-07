@@ -1,6 +1,6 @@
 # ADR-0005: Generate Argo CD Applications with ApplicationSets from one file per service
 
-Status: Proposed  
+Status: Accepted  
 Date: 2026-12-04  
 Author(s): Humdaan Rafique  
 Ticket: TEAMDELTA-2

@@ -1,6 +1,6 @@
 # ADR-0002: Use SSO permission sets for AWS access
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 - **Author(s):** Salem
 - **Ticket:** TEAMDELTA-9

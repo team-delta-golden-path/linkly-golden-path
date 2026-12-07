@@ -1,6 +1,6 @@
 # ADR-0008: Use Fluent Bit to ship container logs to CloudWatch Logs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-3

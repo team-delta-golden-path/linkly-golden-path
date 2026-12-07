@@ -1,6 +1,6 @@
 # ADR-0009: Use External Secrets Operator with AWS Secrets Manager
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-3
