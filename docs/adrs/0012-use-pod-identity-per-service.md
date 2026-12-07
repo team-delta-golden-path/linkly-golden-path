@@ -1,6 +1,6 @@
 # ADR-0012: Give each service its own AWS role through EKS Pod Identity
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Author(s):** Momo
 - **Ticket:** TEAMDELTA-17

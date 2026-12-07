@@ -1,6 +1,6 @@
 # ADR-0013: Tag every AWS resource with its team, service, environment and cost centre
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Author(s):** Momo
 - **Ticket:** TEAMDELTA-17

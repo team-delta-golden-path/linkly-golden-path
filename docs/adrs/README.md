@@ -16,5 +16,5 @@ Every significant decision about the Linkly platform, one file per decision, wit
 | [0009](0009-use-eso-with-secrets-manager.md) | Use External Secrets Operator with AWS Secrets Manager | Accepted | 2026-12-04 |
 | [0010](0010-resume-failed-new-service-requests.md) | Resume failed new-service requests from where they stopped | Accepted | 2026-12-05 |
 | [0011](0011-cosign-keyless-verify-kyverno.md) | Sign container images with cosign keyless and verify with Kyverno | Accepted | 2026-12-04 |
-| [0012](0012-use-pod-identity-per-service.md) | Give each service its own AWS role through EKS Pod Identity | Proposed | 2026-12-06 |
-| [0013](0013-tag-team-service-environment-cost-centre.md) | Tag every AWS resource with its team, service, environment and cost centre | Proposed | 2026-12-06 |
+| [0012](0012-use-pod-identity-per-service.md) | Give each service its own AWS role through EKS Pod Identity | Accepted | 2026-12-06 |
+| [0013](0013-tag-team-service-environment-cost-centre.md) | Tag every AWS resource with its team, service, environment and cost centre | Accepted | 2026-12-06 |
