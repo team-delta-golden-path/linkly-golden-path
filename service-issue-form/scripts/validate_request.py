@@ -62,11 +62,15 @@ HEADINGS = ("Service name", "Team", "AWS resources", "Source repository", "Sourc
 
 
 def available_modules(path=None):
-    """Names of the resources the platform can build: one folder with Terraform files per module."""
-    path = Path(path or os.environ.get(MODULES_DIR_ENV, ""))
-    if not path.is_dir():
-        raise RuntimeError(f"Terraform modules folder not found. Set {MODULES_DIR_ENV} to the modules folder.")
-    return sorted(folder.name for folder in path.iterdir() if folder.is_dir() and any(folder.glob("*.tf")))
+    """Names of the resources the platform can build: one folder with Terraform files per module.
+
+    A missing folder means no modules have been built yet, so it returns an empty list instead of failing.
+    Requests that ask for no resources must still validate.
+    """
+    path = path or os.environ.get(MODULES_DIR_ENV)
+    if not path or not Path(path).is_dir():
+        return []
+    return sorted(folder.name for folder in Path(path).iterdir() if folder.is_dir() and any(folder.glob("*.tf")))
 
 
 def shown(value):

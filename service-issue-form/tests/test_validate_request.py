@@ -136,9 +136,24 @@ class ValidateTests(unittest.TestCase):
     def test_extra_words_are_rejected(self):
         self.assertTrue(errors_for(AWS_resources="postgres, medium, extra"))
 
-    def test_missing_modules_folder_is_a_loud_failure(self):
-        with self.assertRaises(RuntimeError):
-            vr.available_modules(MODULES_ROOT / "nope")
+    def test_no_modules_folder_means_no_modules_yet(self):
+        self.assertEqual(vr.available_modules(MODULES_ROOT / "nope"), [])
+        with mock.patch.dict(vr.os.environ, {}, clear=True):
+            self.assertEqual(vr.available_modules(), [])
+
+    def test_no_modules_folder_and_no_resources_is_valid(self):
+        for text in ["", "_No response_"]:
+            request, errors = vr.validate(body(AWS_resources=text), TEAMS, vr.available_modules(MODULES_ROOT / "nope"))
+            self.assertEqual((request["resources"], errors), ({}, []), text)
+
+    def test_no_modules_folder_and_a_resource_says_none_yet(self):
+        errors = vr.validate(body(AWS_resources="queue"), TEAMS, vr.available_modules(MODULES_ROOT / "nope"))[1]
+        self.assertEqual(len(errors), 1)
+        self.assertIn("none yet", errors[0])
+
+    def test_request_with_no_resources_is_labelled_when_folder_is_missing(self):
+        code, calls = MainTests().run_main(body(AWS_resources=""), modules_dir=MODULES_ROOT / "nope")
+        self.assertEqual((code, MainTests().added(calls)), (0, ["request-valid"]))
 
     def test_source_needs_both(self):
         self.assertTrue(errors_for(Source_repository=f"{vr.ORG}/code"))
@@ -181,7 +196,7 @@ class FormTests(unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
-    def run_main(self, issue_body, state="open"):
+    def run_main(self, issue_body, state="open", modules_dir=MODULES_ROOT):
         calls = []
 
         def fake(method, path, payload=None, allow_missing=False):
@@ -191,7 +206,7 @@ class MainTests(unittest.TestCase):
             return [] if method == "GET" else None
 
         with mock.patch.object(vr, "github", fake), mock.patch.dict(
-            vr.os.environ, {"ISSUE_NUMBER": "7", "MODULES_DIR": str(MODULES_ROOT)}, clear=True
+            vr.os.environ, {"ISSUE_NUMBER": "7", "MODULES_DIR": str(modules_dir)}, clear=True
         ), redirect_stdout(io.StringIO()):
             return vr.main(), calls
 
