@@ -26,7 +26,7 @@ jobs:
       # so no personal access token is involved. The App needs read-only Contents on linkly-platform only.
       - name: Create a read-only token for linkly-platform
         id: platform-token
-        uses: actions/create-github-app-token@v3 # TODO: pin to a full commit SHA like the other actions
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.PLATFORM_READER_APP_CLIENT_ID }}
           private-key: ${{ secrets.PLATFORM_READER_APP_PRIVATE_KEY }}
