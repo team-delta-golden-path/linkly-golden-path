@@ -22,70 +22,55 @@ REPO_PATTERN = re.compile(re.escape(ORG) + r"/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}"
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 RESERVED_PREFIX = "linkly-"  # used by the platform's own repositories
 
-# What each drop-down choice means. The form must offer exactly these labels (a test checks it).
-DATABASE_SIZES = {
-    "Small - 2 vCPU, 1 GiB memory (db.t4g.micro)": {"instance_class": "db.t4g.micro"},
-    "Medium - 2 vCPU, 4 GiB memory (db.t4g.medium)": {"instance_class": "db.t4g.medium"},
-    "Large - 2 vCPU, 8 GiB memory (db.t4g.large)": {"instance_class": "db.t4g.large"},
+# The resources a developer can type, and what each size or type means.
+# The first option is the default. A resource also needs a Terraform module (see available_modules).
+SIZES_DATABASE = {
+    "small": {"instance_class": "db.t4g.micro"},
+    "medium": {"instance_class": "db.t4g.medium"},
+    "large": {"instance_class": "db.t4g.large"},
 }
 RESOURCES = {
-    # form heading: (name in the request, {option label: settings})
-    "PostgreSQL database (RDS)": ("postgres", DATABASE_SIZES),
-    "MySQL database (RDS)": ("mysql", DATABASE_SIZES),
-    "DynamoDB table": (
-        "dynamodb",
-        {
-            "Small - up to 100 read and 100 write units per second": {"max_read_units": 100, "max_write_units": 100},
-            "Medium - up to 1,000 read and 1,000 write units per second": {"max_read_units": 1000, "max_write_units": 1000},
-            "Large - up to 4,000 read and 4,000 write units per second": {"max_read_units": 4000, "max_write_units": 4000},
-        },
-    ),
-    "Cache (ElastiCache for Valkey)": (
-        "cache",
-        {
-            "Small - 0.5 GiB memory (cache.t4g.micro)": {"node_type": 'cache.t4g.micro'},
-            "Medium - 3.09 GiB memory (cache.t4g.medium)": {"node_type": 'cache.t4g.medium'},
-            "Large - 6.38 GiB memory (cache.m7g.large)": {"node_type": 'cache.m7g.large'},
-        },
-    ),
-    "Data stream (Kinesis)": (
-        "stream",
-        {
-            "Small - 1 shard": {"shards": 1},
-            "Medium - 2 shards": {"shards": 2},
-            "Large - 4 shards": {"shards": 4},
-        },
-    ),
-    "S3 bucket": (
-        "bucket",
-        {
-            "Standard": {"versioning": False},
-            "Versioned - keeps old copies of files": {"versioning": True},
-        },
-    ),
-    "SQS queue": (
-        "queue",
-        {
-            "Standard": {"fifo": False},
-            "FIFO - keeps messages in order": {"fifo": True},
-        },
-    ),
-    "SNS topic": (
-        "topic",
-        {
-            "Standard": {"fifo": False},
-            "FIFO - keeps messages in order": {"fifo": True},
-        },
-    ),
-    "Secret (Secrets Manager)": (
-        "secret",
-        {
-            "One empty secret": {},
-        },
-    ),
+    "postgres": SIZES_DATABASE,
+    "mysql": SIZES_DATABASE,
+    "dynamodb": {
+        "small": {"max_read_units": 100, "max_write_units": 100},
+        "medium": {"max_read_units": 1000, "max_write_units": 1000},
+        "large": {"max_read_units": 4000, "max_write_units": 4000},
+    },
+    "cache": {
+        "small": {"node_type": "cache.t4g.micro"},
+        "medium": {"node_type": "cache.t4g.medium"},
+        "large": {"node_type": "cache.m7g.large"},
+    },
+    "stream": {
+        "small": {"shards": 1},
+        "medium": {"shards": 2},
+        "large": {"shards": 4},
+    },
+    "bucket": {"standard": {"versioning": False}, "versioned": {"versioning": True}},
+    "queue": {"standard": {"fifo": False}, "fifo": {"fifo": True}},
+    "topic": {"standard": {"fifo": False}, "fifo": {"fifo": True}},
+    "secret": {"standard": {}},
 }
 
-HEADINGS = ("Service name", "Team", *RESOURCES, "Source repository", "Source commit")
+MAX_RESOURCES = 20
+SAFE_WORD = re.compile(r"[a-z0-9-]{1,30}")  # the only kind of typed value that is shown back in a message
+# The platform repository's Terraform modules, one folder per resource. Set by the workflow.
+MODULES_DIR_ENV = "MODULES_DIR"
+
+HEADINGS = ("Service name", "Team", "AWS resources", "Source repository", "Source commit")
+
+
+def available_modules(path=None):
+    """Names of the resources the platform can build: one folder with Terraform files per module."""
+    path = Path(path or os.environ.get(MODULES_DIR_ENV, ""))
+    if not path.is_dir():
+        raise RuntimeError(f"Terraform modules folder not found. Set {MODULES_DIR_ENV} to the platform's modules folder.")
+    return sorted(folder.name for folder in path.iterdir() if folder.is_dir() and any(folder.glob("*.tf")))
+
+
+def shown(value):
+    return f"`{value}`" if SAFE_WORD.fullmatch(value) else "that resource"
 
 
 def load_teams(path=TEAMS_FILE):
@@ -113,7 +98,37 @@ def parse_body(body):
     return fields, errors
 
 
-def validate(body, teams):
+def parse_resources(text, modules, errors):
+    """Read lines such as 'postgres, medium' or 'queue'. Problems are added to errors."""
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    if len(lines) > MAX_RESOURCES:
+        errors.append(f"Ask for at most {MAX_RESOURCES} resources.")
+        return {}
+
+    resources = {}
+    for line in lines:
+        parts = [part.strip().lower() for part in line.split(",")]
+        name, choice = parts[0], (parts[1] if len(parts) > 1 else "")
+        if len(parts) > 2:
+            errors.append(f"Write each resource as its name, then optionally a comma and a size or type, one per line. Problem with {shown(name)}.")
+        elif name not in modules:
+            errors.append(
+                f"{shown(name).capitalize()} is not available. The platform has no Terraform module for it. "
+                f"Available resources: {', '.join(modules) or 'none yet'}."
+            )
+        elif name not in RESOURCES:
+            errors.append(f"`{name}` has a module but the form cannot size it yet. Ask the platform team.")
+        elif name in resources:
+            errors.append(f"`{name}` is listed more than once.")
+        elif choice and choice not in RESOURCES[name]:
+            errors.append(f"`{name}` must be one of: {', '.join(RESOURCES[name])}. Leave it out for {next(iter(RESOURCES[name]))}.")
+        else:
+            choice = choice or next(iter(RESOURCES[name]))
+            resources[name] = {"option": "FIFO" if choice == "fifo" else choice.capitalize(), **RESOURCES[name][choice]}
+    return resources
+
+
+def validate(body, teams, modules):
     """Return (request, errors). The request is only usable when errors is empty."""
     fields, errors = parse_body(body)
 
@@ -132,15 +147,7 @@ def validate(body, teams):
     if team not in teams:
         errors.append(f"Team must be one of: {', '.join(teams)}.")
 
-    resources = {}
-    for heading, (key, options) in RESOURCES.items():
-        choice = fields.get(heading, "")
-        if not choice:
-            continue
-        if choice not in options:
-            errors.append(f"{heading} must be one of the options in the form, or left empty.")
-            continue
-        resources[key] = {"option": choice.split(" - ")[0], **options[choice]}
+    resources = parse_resources(fields.get("AWS resources", ""), modules, errors)
 
     repository = fields.get("Source repository", "")
     commit = fields.get("Source commit", "").lower()
@@ -221,7 +228,7 @@ def main():
 
     # Drop the old pass first, so a failure part way never leaves a stale one behind.
     remove_label(number, VALID_LABEL)
-    request, errors = validate(issue["body"], load_teams())
+    request, errors = validate(issue["body"], load_teams(), available_modules())
 
     body = build_comment(request, errors)
     existing = find_comment(number)
