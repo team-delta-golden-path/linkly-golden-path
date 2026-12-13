@@ -1,0 +1,84 @@
+name: New service front door
+
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Number of the new service request issue
+        required: true
+        type: string
+      dev_tested:
+        description: Dev tested (the service has been tested in dev and can go to prod)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+  RUN_NUMBER: ${{ github.event_name == 'workflow_dispatch' && '2' || '1' }}
+  DEV_TESTED: ${{ inputs.dev_tested }}
+  RETRY: ${{ github.event_name == 'issue_comment' }}
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  run:
+    if: >-
+      (github.event_name == 'issues'
+        && contains(github.event.issue.labels.*.name, 'new-service')
+        && github.event.issue.state == 'open')
+      || (github.event_name == 'issue_comment'
+        && !github.event.issue.pull_request
+        && startsWith(github.event.comment.body, '/retry')
+        && contains(github.event.issue.labels.*.name, 'new-service')
+        && (github.event.comment.user.login == github.event.issue.user.login
+          || contains(fromJSON('["OWNER","MEMBER"]'), github.event.comment.author_association)))
+      || github.event_name == 'workflow_dispatch'
+    # runs for a new request, a /retry from the issue author or an org member, or a manual run
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: front-door-issue-${{ github.event.issue.number || inputs.issue_number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+      - name: Create a read-only token for linkly-platform
+        if: github.event_name != 'workflow_dispatch'
+        id: platform-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PLATFORM_READER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_READER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-platform
+          permission-contents: read
+      # makes a short-lived, read-only key for the private linkly-platform repo
+      - name: Fetch the platform's Terraform modules
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/linkly-platform
+          path: platform
+          sparse-checkout: terraform/modules
+          token: ${{ steps.platform-token.outputs.token }}
+          persist-credentials: false
+      # downloads the platform's Terraform modules so step 1 can check the requested resources
+      - name: Walk the front door steps
+        env:
+          MODULES_DIR: platform/terraform/modules
+        run: python3 service-issue-form/scripts/front_door_runner.py run --run "$RUN_NUMBER"
+      # starts the runner, which walks the steps and saves progress on the issue
+      - name: Record the failed step on the issue
+        if: ${{ failure() || cancelled() }}
+        run: python3 service-issue-form/scripts/front_door_runner.py report-failure
+      # if the run failed or was cancelled, marks any step left running as failed
