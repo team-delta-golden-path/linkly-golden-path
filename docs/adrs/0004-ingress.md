@@ -3,7 +3,8 @@
 Status: Accepted  
 Date: 2026-12-04  
 Author(s): Humdaan Rafique  
-Ticket: TEAMDELTA-2
+Ticket: TEAMDELTA-2  
+Updated: 2026-12-14, TEAMDELTA-49 (the NLB is now created by Terraform)
 
 ## Context
 
@@ -64,7 +65,10 @@ We have decided to use an NLB spanning all three availability zones, with Traefi
 
 The NLB passes TCP 80 and 443 to Traefik, which ends TLS and routes to services.
 
-- EKS Auto Mode creates the NLB from Traefik's Service, using `loadBalancerClass: eks.amazonaws.com/nlb`. It is internet-facing and sends traffic to pod IPs.
+- Terraform creates the NLB (`modules/nlb` in linkly-platform), not EKS Auto Mode. It is internet-facing, in the public subnets, and uses the VPC module's NLB security group, which allows only TCP 80 and 443 in and only Traefik's ports out.
+- Two TCP listeners: 80 forwards to a target group on 8000 (Traefik's `web` entrypoint) and 443 to one on 8443 (`websecure`). Target groups use IP targets and are tagged `eks:eks-cluster-name` so Auto Mode can register them.
+- Traefik's Service is ClusterIP, so Auto Mode does not create a second NLB. Two TargetGroupBindings (`eks.amazonaws.com/v1`), installed with the Traefik Helm release, register Traefik's pod IPs in the target groups.
+- We moved from Auto Mode to Terraform because Auto Mode's supported NLB annotations do not include attaching our own security group, and Terraform puts the NLB in the plan with its tags like every other resource.
 - Cross-zone load balancing is switched on.
 - Traefik runs at least three replicas, spread across zones, with a PodDisruptionBudget.
 - cert-manager uses Let's Encrypt with the DNS-01 challenge through Route 53, using an IAM role limited to the one hosted zone. We test against the staging endpoint first.
@@ -79,7 +83,7 @@ Benefits: This decision enables us to manage all routing in one place and cover 
 
 Trade-offs: By choosing this approach, we accept more to run ourselves, no AWS WAF at the load balancer and no ACM certificates for public traffic.
 
-Risks: The primary risks associated with this decision are expired certificates, a leaked wildcard private key and Traefik becoming unavailable.
+Risks: The primary risks associated with this decision are expired certificates, a leaked wildcard private key, Traefik becoming unavailable, and the NLB's target groups not being filled with Traefik's pods.
 
 Mitigations: These risks will be mitigated by expiry alerts, tight access to the certificate Secret and multiple Traefik replicas.
 
@@ -89,6 +93,9 @@ Mitigations: These risks will be mitigated by expiry alerts, tight access to the
 | Wildcard private key is exposed | Low | High | Restrict access to the Secret |
 | Traefik outage takes all services offline | Low | High | Three replicas across zones and a PodDisruptionBudget |
 | Real client IP is lost | Medium | Medium | Configure and test client IP preservation |
+| Target groups stay empty because the cluster tag is missing | Low | High | Tag set from the EKS module's output, target health checked after apply |
+| Auto Mode deletes a target group when its TargetGroupBinding is removed | Low | Medium | Next apply recreates it, and the bindings take the new ARN from Terraform |
+| Traefik release and cluster share a Terraform state, so teardown order matters | Medium | Medium | Destroy the release before the cluster; follow-up ticket to move add-ons to their own state |
 
 ## Cost implications
 
@@ -107,3 +114,6 @@ Traffic above one capacity unit, data transfer, EKS compute and Auto Mode fees a
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
 - ADR-0005: Generate Argo CD Applications with ApplicationSets
+- TEAMDELTA-49: Install Traefik behind the Network Load Balancer
+- linkly-platform PRs #30, #41 and #42
+- [EKS Auto Mode: configure Network Load Balancers](https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-nlb.html)
