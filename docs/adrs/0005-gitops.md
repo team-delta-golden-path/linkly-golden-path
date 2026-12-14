@@ -1,9 +1,10 @@
-# ADR-0005: Generate Argo CD Applications with ApplicationSets from one file per service
+# ADR-0005: Generate Argo CD Applications with ApplicationSets from one folder per service
 
 Status: Accepted  
 Date: 2026-12-04  
 Author(s): Humdaan Rafique  
-Ticket: TEAMDELTA-2
+Ticket: TEAMDELTA-2  
+Updated: 2026-12-14 (TEAMDELTA-52), from one file per service to one folder per service
 
 ## Context
 
@@ -76,25 +77,24 @@ Cons:
 
 ## Decision
 
-We have decided to use the Git files generator, with one ApplicationSet per environment and one shared Helm chart.
+We have decided to use the Git directories generator, with one ApplicationSet per environment and one shared Helm chart. A folder is a service.
 
-The files live in the linkly-gitops repository. The layout below shows the intended shape, and the exact paths and field names are TBD:
+The files live in the linkly-gitops repository:
 
 ```text
-gitops/services/<service>/dev.json
-gitops/services/<service>/prod.json
+dev/<service>/values.yaml
+prod/<service>/values.yaml
+gitops/argocd/applicationset-dev.yaml
 gitops/charts/service/
 ```
 
-Example `dev.json`:
+Example `dev/link-preview/values.yaml`:
 
-```json
-{
-  "service": "link-preview",
-  "team": "REPLACE-team",
-  "env": "dev",
-  "imageDigest": "sha256:REPLACE-digest"
-}
+```yaml
+team: REPLACE-team
+costCentre: REPLACE-cost-centre
+image:
+  digest: sha256:REPLACE-digest
 ```
 
 The dev ApplicationSet:
@@ -108,17 +108,15 @@ metadata:
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
-  syncPolicy:
-    preserveResourcesOnDeletion: true
   generators:
     - git:
         repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
         revision: main
-        files:
-          - path: gitops/services/*/dev.json
+        directories:
+          - path: dev/*
   template:
     metadata:
-      name: "{{.service}}-{{.env}}"
+      name: "{{.path.basename}}-dev"
     spec:
       project: default
       source:
@@ -126,16 +124,16 @@ spec:
         targetRevision: main
         path: gitops/charts/service
         helm:
+          valueFiles:
+            - "/{{.path.path}}/values.yaml"
           parameters:
             - name: service
-              value: "{{.service}}"
-            - name: team
-              value: "{{.team}}"
-            - name: image.digest
-              value: "{{.imageDigest}}"
+              value: "{{.path.basename}}"
+            - name: environment
+              value: dev
       destination:
         server: https://kubernetes.default.svc
-        namespace: "{{.service}}-{{.env}}"
+        namespace: "{{.path.basename}}-dev"
       syncPolicy:
         automated:
           prune: true
@@ -144,26 +142,27 @@ spec:
           - CreateNamespace=true
 ```
 
-The prod ApplicationSet follows the same pattern and reads each prod.json file.
+Deleting a dev folder removes the app and its resources. The prod ApplicationSet, not yet built, follows the same pattern for `prod/*`, but sets `preserveResourcesOnDeletion: true`, so deleting a prod folder leaves the service running until it is removed by hand.
 
-Dev gets a new image first. For a new service the front door pushes the dev entry straight to main, which needs the exception to ADR-0003 described in ADR-0010 and is not in force until agreed. After testing, a pull request puts the same image digest into prod.json. It needs approval from someone other than the person who requested the service. Once approved and merged, Argo CD syncs prod by itself. This assumes one cluster, with a namespace per service and environment.
+Dev gets a new image first. For a new service the front door pushes the dev folder straight to main, which needs the exception to ADR-0003 described in ADR-0010 and is not in force until agreed. After testing, a pull request puts the same image digest into the prod folder. It needs approval from someone other than the person who requested the service. Once approved and merged, Argo CD syncs prod by itself. This assumes one cluster, with a namespace per service and environment.
 
-This approach was chosen over the alternatives because adding a service is just adding a file, which the automation can do and a reviewer can read, and only registered services deploy.
+This approach was chosen over the alternatives because adding a service is just adding a folder, the service name comes from the folder, and the team, cost centre and image stay written down and reviewed in its `values.yaml`.
 
 ## Consequences
 
-Benefits: This decision enables us to add services without hand-written Argo CD configuration, and to promote to prod with a one-line change.
+Benefits: This decision enables us to add services without hand-written Argo CD configuration, to remove a dev service by deleting its folder, and to promote to prod with a one-line change.
 
-Trade-offs: By choosing this approach, we accept that all services share one chart, that removing a file does not clean up the running resources, and that, if the exception is agreed, a new dev entry is written without its own review.
+Trade-offs: By choosing this approach, we accept that all services share one chart, that any folder under a watched path is treated as a service, that removing a prod service needs a manual step, and that, if the exception is agreed, a new dev folder is written without its own review.
 
-Risks: The primary risks associated with this decision are a bad change affecting every service, leftover resources and an unwanted change reaching prod.
+Risks: The primary risks associated with this decision are a bad change affecting every service, a stray folder being deployed, leftover prod resources and an unwanted change reaching prod.
 
 Mitigations: These risks will be mitigated by reviews, a written decommissioning step and required approval on prod changes.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | A bad chart or ApplicationSet change affects every service | Medium | High | Review, render the chart in checks and test in dev |
-| Resources are left behind after a file is deleted (`preserveResourcesOnDeletion`) | Medium | Medium | Written manual decommissioning step |
+| A stray folder is deployed | Low | Medium | Only `dev/*` and `prod/*` are watched, and changes are reviewed |
+| Prod resources are left behind after a folder is deleted (`preserveResourcesOnDeletion`) | Medium | Medium | Written manual decommissioning step |
 | An unwanted change syncs to prod automatically | Low | High | Require approval on pull requests that change prod |
 
 ## Cost implications
@@ -173,6 +172,7 @@ The expected cost implications of this decision are no extra AWS service charges
 ## References
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
+- TEAMDELTA-52: Add an ApplicationSet that deploys each gitops folder
 - ADR-0006: Use a GitHub issue form and GitHub Actions as the front door
 - ADR-0004: Expose services through an NLB with Traefik and cert-manager
 - ADR-0010: Resume failed new-service requests from where they stopped

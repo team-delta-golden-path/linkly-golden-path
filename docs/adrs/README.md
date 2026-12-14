@@ -9,7 +9,7 @@ Every significant decision about the Linkly platform, one file per decision, wit
 | [0002](0002-use-sso-permission-sets.md) | Use SSO permission sets for AWS access | Accepted | 2026-12-03 |
 | [0003](0003-use-trunk-based-development-with-protected-main.md) | Use trunk-based development with a protected main branch | Accepted | 2026-12-03 |
 | [0004](0004-ingress.md) | Expose services through an NLB with Traefik and cert-manager | Accepted | 2026-12-04 |
-| [0005](0005-gitops.md) | Generate Argo CD Applications with ApplicationSets from one file per service | Accepted | 2026-12-04 |
+| [0005](0005-gitops.md) | Generate Argo CD Applications with ApplicationSets from one folder per service | Accepted | 2026-12-04 |
 | [0006](0006-front-door.md) | Use a GitHub issue form and GitHub Actions as the front door | Accepted | 2026-12-04 |
 | [0007](0007-use-regional-nat-gateway.md) | Use a regional NAT gateway | Accepted | 2026-12-04 |
 | [0008](0008-use-fluent-bit-ship-cloudwatch-logs.md) | Use Fluent Bit to ship container logs to CloudWatch Logs | Accepted | 2026-12-04 |
