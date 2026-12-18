@@ -8,43 +8,78 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: new-service-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
 jobs:
   validate:
-    if: contains(github.event.issue.labels.*.name, 'new-service') && github.event.issue.state == 'open'
+    if: >-
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'new-service')
+
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    concurrency:
-      group: new-service-issue-${{ github.event.issue.number }}
-      cancel-in-progress: false
+
     outputs:
-      request: ${{ steps.validate.outputs.request }}
+      valid: ${{ steps.source.outputs.valid == 'true' }}
+      request: ${{ steps.source.outputs.request }}
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout golden path
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      # linkly-platform is private. A short-lived, read-only token comes from an org-owned GitHub App,
-      # so no personal access token is involved. The App needs read-only Contents on linkly-platform only.
-      - name: Create a read-only token for linkly-platform
+
+      - name: Generate platform reader token
         id: platform-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           client-id: ${{ secrets.PLATFORM_READER_APP_CLIENT_ID }}
           private-key: ${{ secrets.PLATFORM_READER_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: linkly-platform
           permission-contents: read
-      - name: Fetch the platform's Terraform modules
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          permission-members: read
+
+      - name: Checkout resource catalogue
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: ${{ github.repository_owner }}/linkly-platform
-          path: platform
-          sparse-checkout: terraform/modules
+          repository: team-delta-golden-path/linkly-platform
           token: ${{ steps.platform-token.outputs.token }}
+          sparse-checkout: terraform/catalogue
+          path: platform
           persist-credentials: false
-      - name: Check the form and report on the issue
+
+      - name: Validate and authorise service request
         id: validate
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM_TOKEN: ${{ steps.platform-token.outputs.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          MODULES_DIR: platform/terraform/modules
+          CATALOGUE_PATH: platform/terraform/catalogue/resources.json
         run: python3 service-issue-form/scripts/validate_request.py
+
+      - name: Generate source repository token
+        if: >-
+          steps.validate.outputs.valid == 'true' &&
+          fromJSON(steps.validate.outputs.request).source != null
+        id: source-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ secrets.PLATFORM_READER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_READER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ fromJSON(steps.validate.outputs.request).source.repository_name }}
+          permission-contents: read
+          permission-administration: read
+
+      - name: Verify source repository and commit
+        if: steps.validate.outputs.valid == 'true'
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TOKEN: ${{ steps.source-token.outputs.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          SERVICE_REQUEST: ${{ steps.validate.outputs.request }}
+        run: python3 service-issue-form/scripts/validate_request.py --verify-source
