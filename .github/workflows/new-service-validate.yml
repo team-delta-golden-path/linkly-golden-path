@@ -83,3 +83,48 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           SERVICE_REQUEST: ${{ steps.validate.outputs.request }}
         run: python3 service-issue-form/scripts/validate_request.py --verify-source
+
+  reserve:
+    name: Reserve service and create PR
+    needs: validate
+    if: needs.validate.outputs.valid == 'true'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout golden path
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Generate template reader token
+        if: fromJSON(needs.validate.outputs.request).source == null
+        id: template-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ secrets.PLATFORM_READER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_READER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-service-template
+          permission-contents: read
+
+      - name: Generate platform writer token
+        id: writer-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ secrets.PLATFORM_WRITER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_WRITER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-platform
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Reserve service name and create platform PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM_WRITER_TOKEN: ${{ steps.writer-token.outputs.token }}
+          TEMPLATE_TOKEN: ${{ steps.template-token.outputs.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          SERVICE_REQUEST: ${{ needs.validate.outputs.request }}
+        run: python3 service-issue-form/scripts/create_service_request.py
