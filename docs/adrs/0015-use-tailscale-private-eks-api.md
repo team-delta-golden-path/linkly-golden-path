@@ -1,6 +1,6 @@
 # ADR-0015: Use Tailscale subnet routers on EC2 for private EKS API access
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-98
@@ -123,6 +123,6 @@ Compared with the alternatives:
 - Tailscale GitHub Action: https://tailscale.com/docs/integrations/github/github-action
 - Tailscale workload identity federation: https://tailscale.com/docs/features/workload-identity-federation
 - Tailscale OAuth clients: https://tailscale.com/kb/1215/oauth-clients
-- Tickets: TEAMDELTA-98, TEAMDELTA-94, TEAMDELTA-90, TEAMDELTA-88, TEAMDELTA-101
+- Tickets: TEAMDELTA-98, TEAMDELTA-94, TEAMDELTA-90, TEAMDELTA-88, TEAMDELTA-101, TEAMDELTA-113 (OAuth client), TEAMDELTA-114 (router recovery runbook)
 - Related ADRs: ADR-0001 (teardown between sessions)
 - PRs: linkly-platform #59 (router module), #60 (workflows join the tailnet), #63 (separate plan credential), #64 (dev API private, wait for Tailscale), #66 (t4g.micro), #77 (router security group moved to the VPC module), #81 (prod router)

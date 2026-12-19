@@ -1,6 +1,6 @@
 # ADR-0014: Use kube-prometheus-stack in the cluster for metrics and dashboards
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-35
