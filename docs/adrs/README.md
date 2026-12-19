@@ -18,4 +18,5 @@ Every significant decision about the Linkly platform, one file per decision, wit
 | [0011](0011-cosign-keyless-verify-kyverno.md) | Sign container images with cosign keyless and verify with Kyverno | Accepted | 2026-12-04 |
 | [0012](0012-use-pod-identity-per-service.md) | Give each service its own AWS role through EKS Pod Identity | Accepted | 2026-12-06 |
 | [0013](0013-tag-team-service-environment-cost-centre.md) | Tag every AWS resource with its team, service, environment and cost centre | Accepted | 2026-12-06 |
-| [0014](0014-use-kube-prometheus-stack-in-cluster.md) | Use kube-prometheus-stack in the cluster for metrics and dashboards | Proposed | 2026-12-14 |
+| [0014](0014-use-kube-prometheus-stack-in-cluster.md) | Use kube-prometheus-stack in the cluster for metrics and dashboards | Accepted | 2026-12-14 |
+| [0015](0015-use-tailscale-private-eks-api.md) | Use Tailscale subnet routers on EC2 for private EKS API access | Accepted | 2026-12-19 |

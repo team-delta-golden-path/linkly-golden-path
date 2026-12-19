@@ -1,6 +1,6 @@
 # ADR-0015: Use Tailscale subnet routers on EC2 for private EKS API access
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-98
