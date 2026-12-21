@@ -1,80 +1,38 @@
-"""Check a new-service issue and report the result on it. Standard library only."""
+"""Validate and authorise developer service requests."""
 
+import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 ORG = "team-delta-golden-path"
 TEAMS_FILE = Path(__file__).resolve().parent.parent / "teams.txt"
 
-REQUEST_LABEL = "new-service"
-VALID_LABEL = "request-valid"
-INVALID_LABEL = "request-invalid"
-COMMENT_MARKER = "<!-- new-service-validation -->"
-
 NAME_PATTERN = re.compile(r"[a-z](?:[a-z0-9]|-(?=[a-z0-9])){2,29}")
-REPO_PATTERN = re.compile(re.escape(ORG) + r"/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}", re.IGNORECASE)
+REPO_PATTERN = re.compile(
+    re.escape(ORG) + r"/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}",
+    re.IGNORECASE,
+)
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
-RESERVED_PREFIX = "linkly-"  # used by the platform's own repositories
+SAFE_WORD = re.compile(r"[a-z0-9-]{1,30}")
 
-# The resources a developer can type, and what each size or type means.
-# The first option is the default. A resource also needs a Terraform module (see available_modules).
-SIZES_DATABASE = {
-    "small": {"instance_class": "db.t4g.micro"},
-    "medium": {"instance_class": "db.t4g.medium"},
-    "large": {"instance_class": "db.t4g.large"},
-}
-RESOURCES = {
-    "postgres": SIZES_DATABASE,
-    "mysql": SIZES_DATABASE,
-    "dynamodb": {
-        "small": {"max_read_units": 100, "max_write_units": 100},
-        "medium": {"max_read_units": 1000, "max_write_units": 1000},
-        "large": {"max_read_units": 4000, "max_write_units": 4000},
-    },
-    "cache": {
-        "small": {"node_type": "cache.t4g.micro"},
-        "medium": {"node_type": "cache.t4g.medium"},
-        "large": {"node_type": "cache.m7g.large"},
-    },
-    "stream": {
-        "small": {"shards": 1},
-        "medium": {"shards": 2},
-        "large": {"shards": 4},
-    },
-    "bucket": {"standard": {"versioning": False}, "versioned": {"versioning": True}},
-    "queue": {"standard": {"fifo": False}, "fifo": {"fifo": True}},
-    "topic": {"standard": {"fifo": False}, "fifo": {"fifo": True}},
-    "secret": {"standard": {}},
-}
-
+RESERVED_PREFIX = "linkly-"
 MAX_RESOURCES = 20
-SAFE_WORD = re.compile(r"[a-z0-9-]{1,30}")  # the only kind of typed value that is shown back in a message
-# The platform repository's Terraform modules (terraform/modules), one folder per resource. Set by the workflow.
-MODULES_DIR_ENV = "MODULES_DIR"
 
-HEADINGS = ("Service name", "Team", "AWS resources", "Source repository", "Source commit")
-
-
-def available_modules(path=None):
-    """Names of the resources the platform can build: one folder with Terraform files per module.
-
-    A missing folder means no modules have been built yet, so it returns an empty list instead of failing.
-    Requests that ask for no resources must still validate.
-    """
-    path = path or os.environ.get(MODULES_DIR_ENV)
-    if not path or not Path(path).is_dir():
-        return []
-    return sorted(folder.name for folder in Path(path).iterdir() if folder.is_dir() and any(folder.glob("*.tf")))
+HEADINGS = (
+    "Service name",
+    "Team",
+    "AWS resources",
+    "Source repository",
+    "Source commit",
+)
 
 
-def shown(value):
-    return f"`{value}`" if SAFE_WORD.fullmatch(value) else "that resource"
+def load_catalogue(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def load_teams(path=TEAMS_FILE):
@@ -82,11 +40,20 @@ def load_teams(path=TEAMS_FILE):
     return [line for line in lines if line and not line.startswith("#")]
 
 
+def shown(value):
+    return f"`{value}`" if SAFE_WORD.fullmatch(value) else "that resource"
+
+
+def body_hash(body):
+    return hashlib.sha256((body or "").encode("utf-8")).hexdigest()
+
+
 def parse_body(body):
-    """Split an issue form body into {heading: value}. Returns (fields, errors)."""
     sections, errors, current = {}, [], None
+
     for line in (body or "").replace("\r\n", "\n").split("\n"):
         heading = line[4:].strip() if line.startswith("### ") else None
+
         if heading in HEADINGS:
             if heading in sections:
                 errors.append(f"The heading '{heading}' appears more than once.")
@@ -96,163 +63,358 @@ def parse_body(body):
             sections[current].append(line)
 
     fields = {}
+
     for heading, lines in sections.items():
         value = "\n".join(lines).strip()
         fields[heading] = "" if value in ("_No response_", "None") else value
+
     return fields, errors
 
 
-def parse_resources(text, modules, errors):
-    """Read lines such as 'postgres, medium' or 'queue'. Problems are added to errors."""
-    lines = [line.strip() for line in text.split("\n") if line.strip()]
+def parse_resources(text, catalogue, errors):
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    resources = {}
+
     if len(lines) > MAX_RESOURCES:
         errors.append(f"Ask for at most {MAX_RESOURCES} resources.")
         return {}
 
-    resources = {}
     for line in lines:
         parts = [part.strip().lower() for part in line.split(",")]
-        name, choice = parts[0], (parts[1] if len(parts) > 1 else "")
+        name = parts[0]
+        choice = parts[1] if len(parts) > 1 else ""
+
         if len(parts) > 2:
-            errors.append(f"Write each resource as its name, then optionally a comma and a size or type, one per line. Problem with {shown(name)}.")
-        elif name not in modules:
+            errors.append(f"Invalid resource format for {shown(name)}.")
+            continue
+
+        if name not in catalogue:
             errors.append(
-                f"{shown(name).capitalize()} is not available. The platform has no Terraform module for it. "
-                f"Available resources: {', '.join(modules) or 'none yet'}."
+                f"{shown(name)} is not supported. "
+                f"Available resources: {', '.join(catalogue) or 'none'}."
             )
-        elif name not in RESOURCES:
-            errors.append(f"`{name}` has a module but the form cannot size it yet. Ask the platform team.")
-        elif name in resources:
+            continue
+
+        if name in resources:
             errors.append(f"`{name}` is listed more than once.")
-        elif choice and choice not in RESOURCES[name]:
-            errors.append(f"`{name}` must be one of: {', '.join(RESOURCES[name])}. Leave it out for {next(iter(RESOURCES[name]))}.")
-        else:
-            choice = choice or next(iter(RESOURCES[name]))
-            resources[name] = {"option": "FIFO" if choice == "fifo" else choice.capitalize(), **RESOURCES[name][choice]}
+            continue
+
+        definition = catalogue[name]
+        option_key = "size" if "tiers" in definition else "type"
+        options = definition["tiers" if option_key == "size" else "types"]
+        choice = choice or definition["default"]
+
+        if choice not in options:
+            errors.append(f"`{name}` must be one of: {', '.join(options)}.")
+            continue
+
+        resources[name] = {option_key: choice}
+
     return resources
 
 
-def validate(body, teams, modules):
-    """Return (request, errors). The request is only usable when errors is empty."""
+def validate(body, teams, catalogue):
     fields, errors = parse_body(body)
 
     name = fields.get("Service name", "")
-    if not name:
-        errors.append("Service name is missing.")
-    elif not NAME_PATTERN.fullmatch(name):
+    team = fields.get("Team", "")
+    repository = fields.get("Source repository", "")
+    commit = fields.get("Source commit", "").lower()
+
+    if not NAME_PATTERN.fullmatch(name):
         errors.append(
-            "Service name must be 3 to 30 characters: lowercase letters, numbers and single "
-            "hyphens, starting with a letter and not ending with a hyphen."
+            "Service name must be 3 to 30 characters: lowercase letters, "
+            "numbers and single hyphens, starting with a letter."
         )
     elif name.startswith(RESERVED_PREFIX):
-        errors.append(f"Service name cannot start with '{RESERVED_PREFIX}', which is kept for the platform.")
+        errors.append(f"Service name cannot start with '{RESERVED_PREFIX}'.")
 
-    team = fields.get("Team", "")
     if team not in teams:
         errors.append(f"Team must be one of: {', '.join(teams)}.")
 
-    resources = parse_resources(fields.get("AWS resources", ""), modules, errors)
+    resources = parse_resources(
+        fields.get("AWS resources", ""), catalogue, errors
+    )
 
-    repository = fields.get("Source repository", "")
-    commit = fields.get("Source commit", "").lower()
     if bool(repository) != bool(commit):
-        errors.append("Give both a source repository and a source commit, or leave both empty.")
+        errors.append("Provide both a source repository and commit, or neither.")
+
     if repository and not REPO_PATTERN.fullmatch(repository):
-        errors.append(f"Source repository must be written as {ORG}/repository-name.")
+        errors.append(f"Source repository must belong to {ORG}.")
+
     if commit and not COMMIT_PATTERN.fullmatch(commit):
-        errors.append("Source commit must be the full 40-character commit SHA.")
+        errors.append("Source commit must be a full 40-character commit SHA.")
 
     request = {
         "service": name,
         "team": team.lower(),
         "resources": resources,
-        "source": {"repository": repository, "commit": commit} if repository else None,
+        "source": {
+            "repository": repository,
+            "commit": commit,
+        } if repository else None,
     }
+
     return request, errors
 
 
-def build_comment(request, errors):
-    """Rejected values are never repeated back, so a comment cannot be used to mention people."""
-    if errors:
-        problems = "\n".join(f"- {error}" for error in errors)
-        return (
-            f"{COMMENT_MARKER}\n### Request needs changes\n\n{problems}\n\n"
-            "Edit the issue to fix these. It is checked again automatically."
-        )
+def github(*args, token=None):
+    env = os.environ.copy()
+
+    if token is not None:
+        if not token:
+            raise RuntimeError("Required GitHub token is missing.")
+        env["GH_TOKEN"] = token
+
+    result = subprocess.run(
+        ["gh", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    )
+
+    return result.stdout
+
+
+def get_issue(number):
+    return json.loads(github(
+        "issue", "view", number,
+        "--json", "body,state,labels,author",
+    ))
+
+
+def eligible_issue(issue):
+    labels = {label["name"] for label in issue["labels"]}
+
     return (
-        f"{COMMENT_MARKER}\n### Request passed validation\n\n"
-        f"```json\n{json.dumps(request, indent=2)}\n```\n\n"
-        f"Labelled `{VALID_LABEL}`. Nothing has been created yet."
+        issue["state"] == "OPEN"
+        and "new-service" in labels
     )
 
 
-def github(method, path, payload=None, allow_missing=False):
-    api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
-    call = urllib.request.Request(
-        f"{api}/repos/{os.environ['GITHUB_REPOSITORY']}{path}",
-        data=json.dumps(payload).encode() if payload is not None else None,
-        method=method,
-        headers={
-            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-            "Accept": "application/vnd.github+json",
-        },
+def unchanged_issue(issue, request):
+    return (
+        eligible_issue(issue)
+        and body_hash(issue["body"]) == request["body_hash"]
+        and issue["author"]["login"] == request["requester"]
     )
+
+
+def report_validation(number, errors):
+    marker = "<!-- linkly-request-validation -->"
+
+    if errors:
+        feedback = "\n".join(f"- {error}" for error in errors)
+        message = (
+            f"{marker}\n"
+            "### Request validation failed\n\n"
+            f"{feedback}\n\n"
+            "Please edit your request to correct these issues."
+        )
+    else:
+        message = (
+            f"{marker}\n"
+            "### Request validation passed\n\n"
+            "Your request has passed form validation, team authorisation "
+            "and source verification."
+        )
+
+    comments = json.loads(github(
+        "api", "--paginate", "--slurp",
+        f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{number}/comments",
+    ))
+
+    existing = next(
+        (
+            comment
+            for page in comments
+            for comment in page
+            if comment["body"].startswith(marker)
+            and comment["user"]["login"] == "github-actions[bot]"
+        ),
+        None,
+    )
+
+    if existing:
+        github(
+            "api", "--method", "PATCH",
+            f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/comments/{existing['id']}",
+            "-f", f"body={message}",
+        )
+    else:
+        github("issue", "comment", number, "--body", message)
+
+
+def write_outputs(valid, request):
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        output.write(f"valid={json.dumps(valid)}\n")
+        output.write(f"request={json.dumps(request)}\n")
+
+
+def authorise_team(username, team):
+    members = github(
+        "api",
+        "--paginate",
+        f"orgs/{ORG}/teams/{team}/members",
+        "--jq", ".[].login",
+        token=os.environ["PLATFORM_TOKEN"],
+    )
+
+    return username.lower() in {
+        member.lower() for member in members.splitlines()
+    }
+
+
+def verify_source(request):
+    source = request["source"]
+
+    if source is None:
+        return []
+
+    repository = source["repository"]
+    commit = source["commit"]
+    username = request["requester"]
+    token = os.environ["SOURCE_TOKEN"]
+
+    if not REPO_PATTERN.fullmatch(repository):
+        return ["Invalid source repository."]
+
+    if not COMMIT_PATTERN.fullmatch(commit):
+        return ["Invalid source commit SHA."]
+
+    metadata = json.loads(github(
+        "api",
+        f"repos/{repository}",
+        token=token,
+    ))
+
+    if metadata["full_name"].lower() != repository.lower():
+        return ["The source repository does not match the requested repository."]
+
+    permissions = json.loads(github(
+        "api",
+        f"repos/{repository}/collaborators/{username}/permission",
+        token=token,
+    ))
+
+    if permissions["permission"] not in {
+        "read", "triage", "write", "maintain", "admin"
+    }:
+        return ["You do not have access to the requested source repository."]
+
     try:
-        with urllib.request.urlopen(call, timeout=30) as response:
-            return json.loads(response.read() or "null")
-    except urllib.error.HTTPError as error:
-        if allow_missing and error.code == 404:
-            return None
+        resolved = json.loads(github(
+            "api",
+            f"repos/{repository}/commits/{commit}",
+            token=token,
+        ))
+    except subprocess.CalledProcessError as error:
+        if "HTTP 404" in (error.stderr or ""):
+            return ["The requested source commit could not be accessed."]
         raise
 
+    if resolved["sha"].lower() != commit:
+        return ["The resolved commit does not match the requested SHA."]
 
-def find_comment(number):
-    page = 1
-    while True:
-        comments = github("GET", f"/issues/{number}/comments?per_page=100&page={page}")
-        for comment in comments:
-            if comment["user"]["login"] == "github-actions[bot]" and comment["body"].startswith(COMMENT_MARKER):
-                return comment
-        if len(comments) < 100:
-            return None
-        page += 1
+    return []
 
 
-def remove_label(number, label):
-    github("DELETE", f"/issues/{number}/labels/{urllib.parse.quote(label)}", allow_missing=True)
+def validate_issue(number):
+    issue = get_issue(number)
+
+    if not eligible_issue(issue):
+        write_outputs(False, None)
+        return 0
+
+    labels = {label["name"] for label in issue["labels"]}
+
+    if "request-valid" in labels:
+        github("issue", "edit", number, "--remove-label", "request-valid")
+
+    catalogue = load_catalogue(os.environ["CATALOGUE_PATH"])
+    request, errors = validate(issue["body"], load_teams(), catalogue)
+
+    if not errors:
+        username = issue["author"]["login"]
+
+        if not authorise_team(username, request["team"]):
+            errors.append(
+                "You must be an active member of the selected team."
+            )
+
+    request["requester"] = issue["author"]["login"]
+    request["body_hash"] = body_hash(issue["body"])
+
+    latest = get_issue(number)
+
+    if not unchanged_issue(latest, request):
+        write_outputs(False, None)
+        return 0
+
+    if errors:
+        report_validation(number, errors)
+        write_outputs(False, None)
+        return 0
+
+    if request["source"]:
+        request["source"]["repository_name"] = (
+            request["source"]["repository"].split("/", 1)[1]
+        )
+
+    write_outputs(True, request)
+    return 0
+
+
+def finalise_request(number, request):
+    issue = get_issue(number)
+
+    if not unchanged_issue(issue, request):
+        write_outputs(False, None)
+        return 0
+
+    errors = verify_source(request)
+
+    latest = get_issue(number)
+
+    if not unchanged_issue(latest, request):
+        write_outputs(False, None)
+        return 0
+
+    report_validation(number, errors)
+
+    if errors:
+        write_outputs(False, None)
+        return 0
+
+    github("issue", "edit", number, "--add-label", "request-valid")
+
+    write_outputs(True, request)
+    return 0
 
 
 def main():
-    number = int(os.environ["ISSUE_NUMBER"])
-    # Read the issue as it is now, so a queued run never checks an out-of-date copy.
-    issue = github("GET", f"/issues/{number}")
-    if issue["state"] != "open" or REQUEST_LABEL not in [label["name"] for label in issue["labels"]]:
-        print("Not an open new-service request. Nothing to do.")
-        return 0
+    if sys.argv[1:] == ["--verify-source"]:
+        request = json.loads(os.environ["SERVICE_REQUEST"])
 
-    # Drop the old pass first, so a failure part way never leaves a stale one behind.
-    remove_label(number, VALID_LABEL)
-    request, errors = validate(issue["body"], load_teams(), available_modules())
+        return finalise_request(
+            os.environ["ISSUE_NUMBER"],
+            request,
+        )
 
-    body = build_comment(request, errors)
-    existing = find_comment(number)
-    if existing:
-        github("PATCH", f"/issues/comments/{existing['id']}", {"body": body})
-    else:
-        github("POST", f"/issues/{number}/comments", {"body": body})
+    if os.environ.get("ISSUE_NUMBER"):
+        return validate_issue(os.environ["ISSUE_NUMBER"])
 
-    if errors:
-        github("POST", f"/issues/{number}/labels", {"labels": [INVALID_LABEL]})
-        print("\n".join(errors))
-        return 1
+    catalogue = load_catalogue(os.environ["CATALOGUE_PATH"])
+    request, errors = validate(sys.stdin.read(), load_teams(), catalogue)
 
-    remove_label(number, INVALID_LABEL)
-    github("POST", f"/issues/{number}/labels", {"labels": [VALID_LABEL]})
-    if "GITHUB_OUTPUT" in os.environ:
-        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            output.write(f"request={json.dumps(request)}\n")
-    print(json.dumps(request))
-    return 0
+    print(json.dumps({
+        "valid": not errors,
+        "request": request if not errors else None,
+        "errors": errors,
+    }, indent=2))
+
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
