@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
+- **Updated:** 2026-12-23 (routers join with an OAuth client instead of auth keys, TEAMDELTA-113)
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-98
 
@@ -30,7 +31,7 @@ The key considerations influencing this decision are that both APIs are private 
 A t4g.micro instance in a private subnet of each VPC joins the team's tailnet and advertises that VPC's range (`10.1.0.0/16` for dev, `10.0.0.0/16` for prod). Laptops and pipeline runners on the tailnet reach the private API through it.
 
 - **Pros:** Created through the AWS API, so it exists before the cluster and Helm need it. Outbound connections only, with no inbound ports and no public IP. Works for laptops and for CI (`tailscale/github-action`, using workload identity federation, so there is no stored key). Independent of cluster health. Lowest cost of the working options.
-- **Cons:** One more instance per environment to run. A single router per environment, in one AZ. Each router's auth key expires every 90 days and has to be rotated by hand, until it is replaced by an OAuth client (see Consequences). Adds a third-party dependency (Tailscale). The free Personal plan is for non-commercial use only. t4g.nano (0.5 GB) is too small: dnf runs out of memory installing Tailscale, so t4g.micro is the smallest size that works.
+- **Cons:** One more instance per environment to run. A single router per environment, in one AZ. Tailscale auth keys expire after 90 days at most, so each router joins with an OAuth client secret instead, which does not expire and has to be kept safe. Adds a third-party dependency (Tailscale). The free Personal plan is for non-commercial use only. t4g.nano (0.5 GB) is too small: dnf runs out of memory installing Tailscale, so t4g.micro is the smallest size that works.
 
 ### Option 2: Tailscale inside the cluster (Tailscale Kubernetes operator)
 
@@ -57,7 +58,7 @@ Run the router as pods in each cluster, installed by Helm.
 | Engineers can run kubectl | Yes | Yes, once installed | Partly, needs a session and a TLS override | Yes |
 | Pipeline can reach the API | Yes | No on a fresh build | Partly, awkward per job | Partly, clunky in CI |
 | Works on every rebuild, no manual steps | Yes | No, bootstrap fails | Yes | Yes |
-| No long-lived secrets in repo or state | Yes, key read at boot, CI uses OIDC | Partly, needs an OAuth secret in the cluster | Yes | Partly, certificates to manage |
+| No long-lived secrets in repo or state | Yes, client secret read at boot, CI uses OIDC | Partly, needs an OAuth secret in the cluster | Yes | Partly, certificates to manage |
 | Low monthly cost | Yes | Yes | Yes | No |
 | Works when the cluster is unhealthy | Yes | No | Yes | Yes |
 | Cost, both environments (eu-west-2) | About $16.00 a month | No extra AWS cost | About $8.34 a month, plus $7.30 with public IPs | About $190 a month, plus data transfer |
@@ -67,7 +68,8 @@ Run the router as pods in each cluster, installed by Helm.
 We have decided to run a Tailscale subnet router on EC2 in each environment, built with the `terraform/modules/tailscale-subnet-router` module (dev PR #59, prod PR #81).
 
 - Each router is a t4g.micro running Amazon Linux 2023 (arm64), in a private subnet with no public IP, IMDSv2 only and an encrypted disk. Its security group lives in the VPC module (TEAMDELTA-101). It is outbound only, and the cluster security group allows 443 from the router only.
-- Each environment has its own auth key, reusable, ephemeral, pre-approved and tagged (`tag:linkly-dev-router`, `tag:linkly-prod-router`). The keys are created by hand and stored in Secrets Manager (`linkly/dev/tailscale-auth-key`, `linkly/prod/tailscale-auth-key`), and the router reads its key at boot, so it never appears in the repo or in Terraform state.
+- Each environment has its own Tailscale OAuth client, limited to the Auth Keys (write) scope and that environment's router tag (`tag:linkly-dev-router`, `tag:linkly-prod-router`). The client secrets are stored by hand in Secrets Manager (`linkly/dev/tailscale-oauth-client-secret`, `linkly/prod/tailscale-oauth-client-secret`). The router reads its secret at boot and uses it to get a new ephemeral, pre-approved auth key, so the secret never appears in the repo or in Terraform state.
+- The routers originally joined with 90-day auth keys. The OAuth clients replaced them (TEAMDELTA-113, PR #121), so nobody has to rotate keys after the handover.
 - Each router's route is approved automatically (`autoApprovers`), so a rebuild needs no manual steps.
 - The tailnet access rules allow only tailnet members and `tag:ci`, and only on ports 443 (EKS API) and 53 (DNS), to both VPC ranges.
 - The tailnet's DNS sends lookups for `eu-west-2.eks.amazonaws.com` to `1.1.1.1` (split DNS, restricted to that domain), because some home routers drop DNS answers that point to private addresses.
@@ -78,15 +80,15 @@ This approach was chosen over the alternatives because it is the only option tha
 
 ## Consequences
 
-- **Benefits:** This decision enables us to keep both cluster APIs off the internet from the first deploy, without locking out the team or the pipeline. It works on every rebuild with no manual steps, and needs no long-lived Tailscale credential in CI.
-- **Trade-offs:** By choosing this approach, we accept two more instances to run, a dependency on Tailscale, manual 90-day key rotation for each environment until the follow-up below, and that each environment's API access depends on a single router in one AZ.
-- **Risks:** The primary risks are losing a router while its API is private, an auth key expiring after our engagement ends, and home routers that refuse to resolve the private cluster address.
+- **Benefits:** This decision enables us to keep both cluster APIs off the internet from the first deploy, without locking out the team or the pipeline. It works on every rebuild with no manual steps, needs no scheduled key rotation, and needs no long-lived Tailscale credential in CI.
+- **Trade-offs:** By choosing this approach, we accept two more instances to run, a dependency on Tailscale, a client secret per environment that does not expire, and that each environment's API access depends on a single router in one AZ.
+- **Risks:** The primary risks are losing a router while its API is private, an OAuth client secret leaking, and home routers that refuse to resolve the private cluster address.
 - **Mitigations:** See the table below.
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | A router instance is lost while its API is private. The pipeline cannot plan, because the Helm provider cannot reach the API to refresh releases. | Low | High | EC2 automatic recovery restarts the instance after a host failure. If the instance is gone, a targeted apply of the router module rebuilds it without touching the Helm releases. A workflow and runbook for this are tracked in a follow-up ticket. |
-| An auth key expires, so a rebuilt router cannot join | Medium | Medium | The dev key expires around 16 March 2027 and the prod key around 18 March 2027, after our engagement ends, so rotation passes to Linkly's platform team. A rotation note is in the module README. A follow-up ticket replaces the auth keys with a Tailscale OAuth client, which does not expire, removing manual rotation. |
+| An OAuth client secret leaks. It does not expire, so someone could add their own device as a router until the client is revoked. | Low | Medium | Each client can only create auth keys for its own router tag, and the access rules give that tag no access to either VPC. EKS still requires AWS sign-in and an access entry. If a secret leaks, revoke the client, remove any unknown devices and store a new secret (steps in the module README). |
 | A home router's DNS rebinding protection drops answers that point to private addresses, so kubectl reports "no such host" | Medium | Low | Tailnet split DNS sends `eu-west-2.eks.amazonaws.com` lookups to `1.1.1.1`, so every engineer gets the private address whatever their home router does. |
 | The Tailscale coordination service is unavailable | Low | Medium | Existing connections keep working. `wait_for_tailscale` retries for about 10 minutes before failing. |
 | The Personal plan's non-commercial terms don't fit a real Linkly deployment | High | Low | Move to the Standard plan at $8 per user per month if this goes beyond the simulation. |
@@ -125,4 +127,4 @@ Compared with the alternatives:
 - Tailscale OAuth clients: https://tailscale.com/kb/1215/oauth-clients
 - Tickets: TEAMDELTA-98, TEAMDELTA-94, TEAMDELTA-90, TEAMDELTA-88, TEAMDELTA-101, TEAMDELTA-113 (OAuth client), TEAMDELTA-114 (router recovery runbook)
 - Related ADRs: ADR-0001 (teardown between sessions)
-- PRs: linkly-platform #59 (router module), #60 (workflows join the tailnet), #63 (separate plan credential), #64 (dev API private, wait for Tailscale), #66 (t4g.micro), #77 (router security group moved to the VPC module), #81 (prod router)
+- PRs: linkly-platform #59 (router module), #60 (workflows join the tailnet), #63 (separate plan credential), #64 (dev API private, wait for Tailscale), #66 (t4g.micro), #77 (router security group moved to the VPC module), #81 (prod router), #121 (OAuth client)
