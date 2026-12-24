@@ -4,7 +4,8 @@ Status: Accepted
 Date: 2026-12-04  
 Author(s): Humdaan Rafique  
 Ticket: TEAMDELTA-2  
-Updated: 2026-12-14, TEAMDELTA-49 (the NLB is now created by Terraform)
+Updated: 2026-12-14, TEAMDELTA-49 (the NLB is now created by Terraform)  
+Updated: 2026-12-24, TEAMDELTA-132 (public HTTPS now uses ACM instead of Let's Encrypt)
 
 ## Context
 
@@ -22,11 +23,15 @@ The key considerations influencing this decision are:
 
 ## Options considered
 
-### Option 1: NLB with Traefik and cert-manager
+Option 1 first used Let's Encrypt for the public certificate. It was updated on 2026-12-24, after we moved to AWS Certificate Manager (ACM).
+
+### Option 1: NLB with Traefik, ACM and cert-manager
 
 Pros:
 
-- Meets both requirements
+- Uses Traefik, as Linkly requires
+- ACM issues and renews the public certificate
+- cert-manager stays in use for the internal certificate between the NLB and Traefik
 - All routing rules live in Traefik
 - A wildcard certificate covers new services straight away
 
@@ -40,57 +45,75 @@ Cons:
 Pros:
 
 - EKS Auto Mode supports the Gateway API with no separate controller to install
-- Certificates are handled by AWS Certificate Manager (ACM)
+- ACM issues and renews the public certificate, the same as Option 1
 - AWS WAF can be attached
 
 Cons:
 
 - Does not use Traefik
-- cert-manager would not be handling public HTTPS
+- Does not use cert-manager
 
 ## Comparison
 
 | Driver | Option 1: NLB with Traefik | Option 2: ALB with Gateway API |
 |---|---|---|
 | Use Traefik | Yes, it does the routing | No, the ALB does the routing |
-| Use cert-manager | Yes, it issues the certificates | No, ACM issues them |
-| Little to run | Partly, AWS runs the NLB and we run the rest | Yes, AWS manages the ALB |
+| Use cert-manager | Partly, for the internal certificate only. ACM issues the public one | No, ACM issues the public certificate |
+| Little to run | Partly, AWS runs the NLB and ACM, and we run the rest | Yes, AWS manages the ALB and ACM |
 | AWS WAF | No, not supported on an NLB | Yes, can be attached |
 | Low running cost | Partly, similar base price plus Traefik compute | Partly, similar base price |
 | Cost (eu-west-2) | About $35 per month, plus compute for Traefik and cert-manager | About $36 per month |
 
 ## Decision
 
-We have decided to use an NLB spanning all three availability zones, with Traefik and cert-manager.
+We have decided to use an NLB spanning all three availability zones, with Traefik for routing, ACM for public HTTPS and cert-manager for the internal certificate only.
 
-The NLB passes TCP 80 and 443 to Traefik, which ends TLS and routes to services.
+The NLB ends public HTTPS with an ACM certificate, then opens a new TLS connection to Traefik, which routes to services. Port 80 is passed straight to Traefik over TCP.
 
 - Terraform creates the NLB (`modules/nlb` in linkly-platform), not EKS Auto Mode. It is internet-facing, in the public subnets, and uses the VPC module's NLB security group, which allows only TCP 80 and 443 in and only Traefik's ports out.
-- Two TCP listeners: 80 forwards to a target group on 8000 (Traefik's `web` entrypoint) and 443 to one on 8443 (`websecure`). Target groups use IP targets and are tagged `eks:eks-cluster-name` so Auto Mode can register them.
+- Two listeners: TCP 80 forwards to a target group on 8000 (Traefik's `web` entrypoint) and TLS 443 to one on 8443 (`websecure`). Target groups use IP targets and are tagged `eks:eks-cluster-name` so Auto Mode can register them.
 - Traefik's Service is ClusterIP, so Auto Mode does not create a second NLB. Two TargetGroupBindings (`eks.amazonaws.com/v1`), installed with the Traefik Helm release, register Traefik's pod IPs in the target groups.
 - We moved from Auto Mode to Terraform because Auto Mode's supported NLB annotations do not include attaching our own security group, and Terraform puts the NLB in the plan with its tags like every other resource.
 - Cross-zone load balancing is switched on.
 - Traefik runs at least three replicas, spread across zones, with a PodDisruptionBudget.
-- cert-manager uses Let's Encrypt with the DNS-01 challenge through Route 53, using an IAM role limited to the one hosted zone. We test against the staging endpoint first.
-- Certificates are declared as `Certificate` resources and stored as Kubernetes Secrets that every Traefik replica reads.
 - HTTP redirects to HTTPS.
 
-This approach was chosen over the alternative because it meets the requirement to use Traefik and cert-manager. The ALB option would be less to run, but it replaces Traefik.
+This approach was chosen over the alternative because it meets the requirement to use Traefik and keeps cert-manager in use, although no longer for public HTTPS. The ALB option would be less to run, but it replaces Traefik.
+
+### Certificates
+
+| Certificate | Covers | Issued by | Renewed by |
+|---|---|---|---|
+| Public | Browser to NLB | ACM | ACM |
+| Internal | NLB to Traefik | cert-manager, self-signed | cert-manager |
+
+- Public HTTPS first used a Let's Encrypt wildcard certificate, issued by cert-manager and stored in the cluster. We tear the platform down between sessions (ADR-0001), so every rebuild asked Let's Encrypt for a new certificate and risked reaching its rate limits.
+- The ACM certificates are created in the linkly-platform bootstrap, outside the cluster, so they survive a teardown. cert-manager also no longer needs an IAM role that can change Route 53.
+- ACM renews the public certificates itself. cert-manager plays no part in that.
+- cert-manager only issues the internal certificate that encrypts traffic between the NLB and Traefik. It lasts 90 days and cert-manager renews it 30 days before it expires.
+
+### Addresses
+
+| Environment | Format | Example | ACM certificate |
+|---|---|---|---|
+| Prod | `<service>.delta.tm-ibrahimali.com` | `pixel-wall.delta.tm-ibrahimali.com` | `*.delta.tm-ibrahimali.com` |
+| Dev | `<service>.dev.delta.tm-ibrahimali.com` | `pixel-wall.dev.delta.tm-ibrahimali.com` | `*.dev.delta.tm-ibrahimali.com` |
+
+Each environment needs its own certificate because a wildcard only covers one level of the name.
 
 ## Consequences
 
-Benefits: This decision enables us to manage all routing in one place and cover new services with a wildcard certificate.
+Benefits: This decision enables us to manage all routing in one place and cover new services with a wildcard certificate that survives a cluster rebuild.
 
-Trade-offs: By choosing this approach, we accept more to run ourselves, no AWS WAF at the load balancer and no ACM certificates for public traffic.
+Trade-offs: By choosing this approach, we accept more to run ourselves, no AWS WAF at the load balancer and two sets of certificates instead of one. The NLB does not validate Traefik's certificate, so the internal connection is encrypted but relies on the VPC for trust.
 
-Risks: The primary risks associated with this decision are expired certificates, a leaked wildcard private key, Traefik becoming unavailable, and the NLB's target groups not being filled with Traefik's pods.
+Risks: The primary risks associated with this decision are expired certificates, Traefik becoming unavailable, and the NLB's target groups not being filled with Traefik's pods.
 
-Mitigations: These risks will be mitigated by expiry alerts, tight access to the certificate Secret and multiple Traefik replicas.
+Mitigations: These risks will be mitigated by keeping the ACM validation records in Terraform and running multiple Traefik replicas.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Certificate fails to renew | Low | High | Alert well before expiry |
-| Wildcard private key is exposed | Low | High | Restrict access to the Secret |
+| ACM certificate fails to renew because its validation record is missing or no NLB is using it | Low | High | Validation records are managed in the bootstrap Terraform. Check the renewal status if the platform has been torn down for a long time |
 | Traefik outage takes all services offline | Low | High | Three replicas across zones and a PodDisruptionBudget |
 | Real client IP is lost | Medium | Medium | Configure and test client IP preservation |
 | Target groups stay empty because the cluster tag is missing | Low | High | Tag set from the EKS module's output, target health checked after apply |
@@ -108,12 +131,17 @@ The expected cost implications of this decision are shown below, using 730 hours
 | Three public IPv4 addresses at $0.005 per hour each | $10.95 | $10.95 |
 | **Total per month** | **$34.68** | **$36.43** |
 
-Traffic above one capacity unit, data transfer, EKS compute and Auto Mode fees are extra. Let's Encrypt certificates and public ACM certificates used on an ALB carry no certificate fee. Prices are list prices checked on 2026-12-04 and should be confirmed before approval.
+Traffic above one capacity unit, data transfer, EKS compute and Auto Mode fees are extra. Public ACM certificates used on a load balancer carry no certificate fee. A capacity unit covers fewer new connections with TLS on the NLB (50 a second, compared with 800 for TCP), so heavy traffic would cost more than before. Prices are list prices checked on 2026-12-04 and should be confirmed before approval.
 
 ## References
 
 - TEAMDELTA-2: Write ADRs for front door, ingress and GitOps
 - ADR-0005: Generate Argo CD Applications with ApplicationSets
 - TEAMDELTA-49: Install Traefik behind the Network Load Balancer
-- linkly-platform PRs #30, #41 and #42
+- TEAMDELTA-132: Write down why public HTTPS uses ACM
+- ADR-0001: Keep EKS Auto Mode, and run the platform only during work sessions
+- linkly-platform PRs #30, #41 and #42 (NLB), #106 (move to ACM), #112 and #114 (prod addresses)
 - [EKS Auto Mode: configure Network Load Balancers](https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-nlb.html)
+- [ACM: renewal for domains validated by DNS](https://docs.aws.amazon.com/acm/latest/userguide/dns-renewal-validation.html)
+- [Elastic Load Balancing pricing](https://aws.amazon.com/elasticloadbalancing/pricing/)
+- [Target groups for Network Load Balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-target-groups.html)
