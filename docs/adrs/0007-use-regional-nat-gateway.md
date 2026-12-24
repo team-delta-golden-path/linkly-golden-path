@@ -4,6 +4,7 @@
 - **Date:** 2026-12-04
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-3
+- **Updated:** 2026-12-24, TEAMDELTA-132 (certificates no longer need outbound access, as public HTTPS uses ACM)
 
 ## Context
 
@@ -13,7 +14,6 @@ We need to give workloads in the private subnets of the EKS VPC outbound access.
 - Pulling images from Amazon ECR and public registries (for example Traefik and cert-manager)
 - External Secrets Operator syncing from AWS Secrets Manager
 - Fluent Bit shipping logs to CloudWatch Logs
-- cert-manager reaching Let's Encrypt to issue and renew certificates
 
 The Linkly brief requires "a VPC with one NAT gateway". We also need to decide whether to add VPC endpoints to reduce the traffic that goes through the NAT gateway.
 
@@ -57,7 +57,7 @@ A single NAT gateway in regional availability mode, attached to the VPC rather t
 
 ### Option 3: Add interface VPC endpoints (with either NAT option)
 
-Interface endpoints for ECR (API and Docker), Secrets Manager and CloudWatch Logs in each of the three Availability Zones, so that traffic to these AWS services bypasses the NAT gateway. This is not an alternative to a NAT gateway: GitHub, public registries and Let's Encrypt still need internet access.
+Interface endpoints for ECR (API and Docker), Secrets Manager and CloudWatch Logs in each of the three Availability Zones, so that traffic to these AWS services bypasses the NAT gateway. This is not an alternative to a NAT gateway: GitHub and public registries still need internet access.
 
 - **Pros:**
   - Lower per-GB cost for AWS service traffic ($0.01 against $0.05 through the NAT gateway)
@@ -82,7 +82,7 @@ Interface endpoints for ECR (API and Docker), Secrets Manager and CloudWatch Log
 
 We have decided to use one regional NAT gateway in manual mode, with a presence in two of our three Availability Zones (Option 2). We rejected a single zonal NAT gateway (Option 1) and interface endpoints (Option 3).
 
-This approach was chosen over a single zonal NAT gateway because it removes the single point of failure while still meeting the requirement for one NAT gateway. With a zonal NAT gateway, losing its Availability Zone would cut outbound access for the two healthy Availability Zones too. Argo CD would stop syncing from GitHub, so no new services or changes could be deployed. Pods rescheduled from the failed Availability Zone could not pull their images from ECR, which would block recovery when we need it most. Secrets would stop syncing and certificates could not renew.
+This approach was chosen over a single zonal NAT gateway because it removes the single point of failure while still meeting the requirement for one NAT gateway. With a zonal NAT gateway, losing its Availability Zone would cut outbound access for the two healthy Availability Zones too. Argo CD would stop syncing from GitHub, so no new services or changes could be deployed. Pods rescheduled from the failed Availability Zone could not pull their images from ECR, which would block recovery when we need it most. Secrets would also stop syncing.
 
 We chose two Availability Zones over three to reduce cost, as CloudWatch Logs (ADR-0008) and EKS Auto Mode add to the platform's running costs. A regional NAT gateway in automatic mode cannot be limited to two Availability Zones while our workloads run in all three, so this requires manual mode. Manual mode is configured once in Terraform and needs no ongoing maintenance unless our workloads move to different Availability Zones or outbound connections grow significantly.
 

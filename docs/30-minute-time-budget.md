@@ -21,7 +21,7 @@ Our plan estimates about **17 minutes** of automated work, leaving 13 minutes of
 
 ## Choices that keep it fast
 
-- **Wildcard certificate and DNS record** (our recommendation): one certificate for `*.<domain>` issued once by cert-manager, so a new service never waits for a certificate (often 1 to 3 minutes, and rate-limited).
+- **Wildcard certificate and DNS record** (our recommendation): one ACM certificate per environment, issued once, so a new service never waits for a certificate.
 - **Argo CD webhook** (our recommendation): by default Argo CD checks Git every 3 minutes. A webhook makes it near-instant.
 - **One shared pipeline and Helm chart** (Linkly requirement): nothing to write per service.
 

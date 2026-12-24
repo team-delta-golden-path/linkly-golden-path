@@ -75,7 +75,7 @@ The NLB ends public HTTPS with an ACM certificate, then opens a new TLS connecti
 - Traefik's Service is ClusterIP, so Auto Mode does not create a second NLB. Two TargetGroupBindings (`eks.amazonaws.com/v1`), installed with the Traefik Helm release, register Traefik's pod IPs in the target groups.
 - We moved from Auto Mode to Terraform because Auto Mode's supported NLB annotations do not include attaching our own security group, and Terraform puts the NLB in the plan with its tags like every other resource.
 - Cross-zone load balancing is switched on.
-- Traefik runs at least three replicas, spread across zones, with a PodDisruptionBudget.
+- In prod, Traefik runs three replicas, spread across zones where possible, with a PodDisruptionBudget. Dev runs one replica.
 - HTTP redirects to HTTPS.
 
 This approach was chosen over the alternative because it meets the requirement to use Traefik and keeps cert-manager in use, although no longer for public HTTPS. The ALB option would be less to run, but it replaces Traefik.
@@ -114,7 +114,7 @@ Mitigations: These risks will be mitigated by keeping the ACM validation records
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | ACM certificate fails to renew because its validation record is missing or no NLB is using it | Low | High | Validation records are managed in the bootstrap Terraform. Check the renewal status if the platform has been torn down for a long time |
-| Traefik outage takes all services offline | Low | High | Three replicas across zones and a PodDisruptionBudget |
+| Traefik outage takes all services offline | Low | High | In prod, three replicas across zones and a PodDisruptionBudget |
 | Real client IP is lost | Medium | Medium | Configure and test client IP preservation |
 | Target groups stay empty because the cluster tag is missing | Low | High | Tag set from the EKS module's output, target health checked after apply |
 | Auto Mode deletes a target group when its TargetGroupBinding is removed | Low | Medium | Next apply recreates it, and the bindings take the new ARN from Terraform |
