@@ -99,7 +99,7 @@ This approach was chosen over the alternative because it meets the requirement t
 | Prod | `<service>.delta.tm-ibrahimali.com` | `pixel-wall.delta.tm-ibrahimali.com` | `*.delta.tm-ibrahimali.com` |
 | Dev | `<service>.dev.delta.tm-ibrahimali.com` | `pixel-wall.dev.delta.tm-ibrahimali.com` | `*.dev.delta.tm-ibrahimali.com` |
 
-Each environment needs its own certificate because a wildcard only covers one level of the name.
+A wildcard only covers one level of the name, so `*.delta.tm-ibrahimali.com` does not cover dev addresses. We gave dev its own certificate.
 
 ## Consequences
 
