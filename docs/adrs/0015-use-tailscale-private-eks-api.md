@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-19
 - **Updated:** 2026-12-23 (routers join with an OAuth client instead of auth keys, TEAMDELTA-113)
+- **Updated:** 2026-12-26 (a workflow now rebuilds a lost router, TEAMDELTA-114)
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-98
 
@@ -87,7 +88,7 @@ This approach was chosen over the alternatives because it is the only option tha
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| A router instance is lost while its API is private. The pipeline cannot plan, because the Helm provider cannot reach the API to refresh releases. | Low | High | EC2 automatic recovery restarts the instance after a host failure. If the instance is gone, a targeted apply of the router module rebuilds it without touching the Helm releases. A workflow and runbook for this are tracked in a follow-up ticket. |
+| A router instance is lost while its API is private. The pipeline cannot plan, because the Helm provider cannot reach the API to refresh releases. | Low | High | EC2 automatic recovery restarts the instance after a host failure. If the instance is gone or broken, the "Recover Tailscale router" workflow rebuilds it without touching the Helm releases. The steps are in `docs/runbooks/recover-tailscale-router.md` in linkly-platform (TEAMDELTA-114). Tested in dev on 2026-12-26 by terminating the router. The run took about 90 seconds. |
 | An OAuth client secret leaks. It does not expire, so someone could add their own device as a router until the client is revoked. | Low | Medium | Each client can only create auth keys for its own router tag, and the access rules give that tag no access to either VPC. EKS still requires AWS sign-in and an access entry. If a secret leaks, revoke the client, remove any unknown devices and store a new secret (steps in the module README). |
 | A home router's DNS rebinding protection drops answers that point to private addresses, so kubectl reports "no such host" | Medium | Low | Tailnet split DNS sends `eu-west-2.eks.amazonaws.com` lookups to `1.1.1.1`, so every engineer gets the private address whatever their home router does. |
 | The Tailscale coordination service is unavailable | Low | Medium | Existing connections keep working. `wait_for_tailscale` retries for about 10 minutes before failing. |
@@ -125,6 +126,6 @@ Compared with the alternatives:
 - Tailscale GitHub Action: https://tailscale.com/docs/integrations/github/github-action
 - Tailscale workload identity federation: https://tailscale.com/docs/features/workload-identity-federation
 - Tailscale OAuth clients: https://tailscale.com/kb/1215/oauth-clients
-- Tickets: TEAMDELTA-98, TEAMDELTA-94, TEAMDELTA-90, TEAMDELTA-88, TEAMDELTA-101, TEAMDELTA-113 (OAuth client), TEAMDELTA-114 (router recovery runbook)
+- Tickets: TEAMDELTA-98, TEAMDELTA-94, TEAMDELTA-90, TEAMDELTA-88, TEAMDELTA-101, TEAMDELTA-113 (OAuth client), TEAMDELTA-114 (router recovery workflow and runbook)
 - Related ADRs: ADR-0001 (teardown between sessions)
-- PRs: linkly-platform #59 (router module), #60 (workflows join the tailnet), #63 (separate plan credential), #64 (dev API private, wait for Tailscale), #66 (t4g.micro), #77 (router security group moved to the VPC module), #81 (prod router), #121 (OAuth client)
+- PRs: linkly-platform #59 (router module), #60 (workflows join the tailnet), #63 (separate plan credential), #64 (dev API private, wait for Tailscale), #66 (t4g.micro), #77 (router security group moved to the VPC module), #81 (prod router), #121 (OAuth client), #143 (router recovery workflow and runbook)
