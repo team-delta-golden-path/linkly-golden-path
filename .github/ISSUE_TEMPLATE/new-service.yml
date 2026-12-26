@@ -1,17 +1,23 @@
 name: New service
-description: Request a new service, without raising a ticket
+description: Get a new service live on HTTPS with a dashboard, without raising a ticket
 title: "[New service] "
 labels: ["new-service"]
 body:
   - type: markdown
     attributes:
       value: |
-        Fill this in to request a new service. Every service goes to dev first, then to prod through a reviewed pull request. Your answers are checked automatically and the result is posted as a comment. If something is wrong, edit this issue and it is checked again.
+        ## Get a new service live in under 30 minutes
+
+        1. Fill this in and press **Create**. Your answers are checked and the result is posted as a comment.
+        2. We open a pull request for your service and any AWS resources. Someone on the platform team reviews it.
+        3. After it is merged, your service is built, scanned and put live in dev. **Keep this page open:** progress, your web address and your Grafana dashboard link all appear here.
+
+        If something is wrong, edit this issue and it is checked again.
   - type: input
     id: service-name
     attributes:
       label: Service name
-      description: 3 to 30 characters. Lowercase letters, numbers and single hyphens. Starts with a letter and does not end with a hyphen.
+      description: This becomes your web address. 3 to 30 characters, using lowercase letters, numbers and single hyphens. Start with a letter.
       placeholder: link-preview
     validations:
       required: true
@@ -19,7 +25,7 @@ body:
     id: team
     attributes:
       label: Team
-      description: The squad that will own the service.
+      description: The squad that will own the service and its costs. You must be a member.
       options:
         - Links
         - Analytics
@@ -29,14 +35,25 @@ body:
         - Mobile
     validations:
       required: true
+  - type: dropdown
+    id: starting-point
+    attributes:
+      label: Starting point
+      description: No code yet? Pick a language and you get a new repository with a small working app to build on.
+      options:
+        - New Go service
+        - New Python service
+        - My own code
+    validations:
+      required: true
   - type: textarea
     id: resources
     attributes:
       label: AWS resources
       description: |
-        Optional. Type one resource per line, then a comma and a size or type if you want one. Leave empty if you need none.
-        Only resources the platform has a Terraform module for are accepted, and you are told if one is not available.
-        Dev always uses the smallest size, and the size you pick applies to prod. Resources are added in the same reviewed pull request as your service.
+        Optional. Type one per line. Leave empty if you need none.
+        `queue`, `bucket` (standard or versioned), `dynamodb` (small, medium or large), `postgres` (small, medium or large)
+        To pick a size or type, add it after a comma. Dev always uses the smallest size, and your choice applies to prod.
       placeholder: |
         postgres, medium
         queue
@@ -46,12 +63,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        ## Existing code
+        ## Only if you chose "My own code"
   - type: input
     id: source-repository
     attributes:
       label: Source repository
-      description: Optional. Leave empty to start from the service template. If filled in, also give a source commit.
+      description: Your code is copied into a new repository. It needs a Dockerfile, must listen on port 8080 and answer on /healthz.
       placeholder: team-delta-golden-path/my-code
     validations:
       required: false
@@ -59,6 +76,6 @@ body:
     id: source-commit
     attributes:
       label: Source commit
-      description: Optional. The full 40-character commit SHA from the source repository.
+      description: The full 40-character commit SHA to copy.
     validations:
       required: false
