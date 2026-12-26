@@ -36,7 +36,7 @@ body:
       description: |
         Optional. Type one resource per line, then a comma and a size or type if you want one. Leave empty if you need none.
         Only resources the platform has a Terraform module for are accepted, and you are told if one is not available.
-        Dev always uses the smallest size, and the size you pick applies to prod. Resources are added through a separate reviewed pull request.
+        Dev always uses the smallest size, and the size you pick applies to prod. Resources are added in the same reviewed pull request as your service.
       placeholder: |
         postgres, medium
         queue

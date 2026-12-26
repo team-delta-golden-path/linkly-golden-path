@@ -23,15 +23,15 @@ Slack #budget-alerts
 
 | Component | Configuration |
 |---|---|
-| Budget name | `linkly-project-budget` |
+| Budget name | `linkly-monthly` |
 | Budget amount | $180 |
-| Budget type | Cost budget |
-| Alert trigger | Actual expenditure |
+| Budget type | Cost budget, resets monthly |
+| Alert triggers | Actual spend at 50%, 80% and 100%, and forecast spend at 100% |
 | SNS topic | `linkly-budget-alerts` |
 | SNS topic type | Standard |
 | SNS region | `eu-west-2` |
 | Slack channel | `#budget-alerts` |
-| Provisioning method | AWS Management Console |
+| Provisioning method | Terraform (`terraform/bootstrap/modules/budget-alerts` in linkly-platform) |
 
 ## Alert Thresholds
 
@@ -40,17 +40,13 @@ Slack #budget-alerts
 | 50% | $90 | Review expenditure and projected costs. |
 | 80% | $144 | Initiate infrastructure teardown. |
 | 100% | $180 | Immediately escalate to the delivery team. |
+| 100% forecast | $180 forecast | Check what is running and plan a teardown. |
 
 The 80% threshold provides a $36 buffer to accommodate further expenditure and potential delays in AWS billing data.
 
 ## Implementation
 
-1. Created a dedicated Slack channel for budget notifications.
-2. Created a standard Amazon SNS topic in `eu-west-2`.
-3. Configured the SNS resource policy to permit AWS Budgets to publish notifications, restricted to the originating AWS account.
-4. Configured a $180 cost budget with actual expenditure alerts at 50%, 80% and 100%.
-5. Authorised the Slack workspace through Amazon Q Developer in chat applications.
-6. Associated the SNS topic with the Slack channel configuration.
+Terraform in the bootstrap folder creates the SNS topic and its policy, the budget with its four alerts, and the Slack channel configuration. Change them there, not in the AWS Console. The Slack workspace is authorised once, by hand, in Amazon Q Developer in chat applications.
 
 ## Security
 

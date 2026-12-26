@@ -67,7 +67,6 @@ None expected. TBD (Salem): confirm against the [IAM Identity Center](https://aw
 
 ## References
 
-- [AWS SSO setup guide](../aws-sso-setup.md)
 - [IAM Identity Center permission sets](https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html)
 - Linkly interview notes: Amara (head of security)
 - Ticket TEAMDELTA-9

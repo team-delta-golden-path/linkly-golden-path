@@ -9,7 +9,7 @@ Every AWS resource must have the tags below, so we can see where our AWS costs c
 | `Team` | `platform`, `links`, `analytics`, `accounts`, `growth`, `integrations`, `mobile` | `analytics` |
 | `Service` | The service name from the front door, or `platform` for shared infrastructure | `click-worker` |
 | `CostCentre` | Same as `Team` until Linkly gives us finance cost centre codes (ADR-0013) | `analytics` |
-| `Component` | `networking`, `cluster`, `identity`, `terraform-state` (platform infrastructure only) | `networking` |
+| `Component` | `networking`, `compute`, `loadbalancer`, `iam`, `identity`, `registry`, `dns`, `certificates`, `remote-access`, `event-dispatcher`, `finops`, `monitoring`, `terraform-state` (platform infrastructure only) | `networking` |
 | `Environment` | `dev`, `prod` | `dev` |
 | `Project` | `linkly` | `linkly` |
 | `ManagedBy` | `terraform` | `terraform` |
@@ -25,12 +25,21 @@ Every AWS resource must have the tags below, so we can see where our AWS costs c
 | Question | `Component` |
 |---|---|
 | Is it about the network? (VPC, subnets, route tables, NAT gateway, Elastic IPs, VPC endpoints) | `networking` |
-| Is it part of the cluster, or does it only exist for it? (EKS cluster, nodes, NLB) | `cluster` |
-| Is it about access? (GitHub OIDC provider, IAM roles, IAM policies) | `identity` |
+| Is it the EKS cluster or its nodes? | `compute` |
+| Is it the NLB or its target groups? | `loadbalancer` |
+| Is it an IAM role or policy for the cluster? | `iam` |
+| Is it about pipeline or people access? (GitHub OIDC provider, pipeline roles, engineer group) | `identity` |
+| Is it an image repository? | `registry` |
+| Is it a DNS zone or record? | `dns` |
+| Is it a public certificate? | `certificates` |
+| Is it the Tailscale router? | `remote-access` |
+| Is it the function that starts deployments? | `event-dispatcher` |
+| Is it the budget or its alerts? | `finops` |
+| Is it an alarm or its notifications? | `monitoring` |
 | Is it a Terraform state bucket? | `terraform-state` |
 | None of the above | Ask the team and add a new component to this file in a PR |
 
-Supporting resources, such as security groups, use the component of the resource they protect. For example, the nodes' security group is `cluster`.
+Supporting resources, such as security groups, use the component of the resource they protect. For example, the nodes' security group is `compute`.
 
 ## Examples
 
@@ -42,8 +51,8 @@ Full tag sets for real resources. Copy the row closest to what you are building.
 |---|---|---|---|---|---|---|---|
 | Dev VPC | `platform` | `platform` | `platform` | `networking` | `dev` | `linkly` | `terraform` |
 | Prod NAT gateway | `platform` | `platform` | `platform` | `networking` | `prod` | `linkly` | `terraform` |
-| Dev EKS cluster | `platform` | `platform` | `platform` | `cluster` | `dev` | `linkly` | `terraform` |
-| Security group for the dev nodes | `platform` | `platform` | `platform` | `cluster` | `dev` | `linkly` | `terraform` |
+| Dev EKS cluster | `platform` | `platform` | `platform` | `compute` | `dev` | `linkly` | `terraform` |
+| Security group for the dev nodes | `platform` | `platform` | `platform` | `compute` | `dev` | `linkly` | `terraform` |
 | State bucket `linkly-dev-tfstate` | `platform` | `platform` | `platform` | `terraform-state` | `dev` | `linkly` | `terraform` |
 | GitHub OIDC provider (shared by both environments) | `platform` | `platform` | `platform` | `identity` | none | `linkly` | `terraform` |
 
@@ -68,7 +77,7 @@ Squad resources do not get `Component`. `Team` and `CostCentre` are the squad th
 module "vpc" {
   source = "../../modules/vpc"
   # ...
-  tags = {
+  vpc_tags = {
     Team       = "platform"
     Service    = "platform"
     CostCentre = "platform"
@@ -78,7 +87,7 @@ module "vpc" {
 
 # A squad resource created through the front door
 module "click_worker_queue" {
-  source = "../../modules/sqs-queue"
+  source = "../../modules/queue"
   # ...
   tags = {
     Team       = "analytics"
@@ -96,7 +105,7 @@ module "click_worker_queue" {
 | `team = analytics` | `Team = analytics` | Keys are case-sensitive too |
 | `Service = click-worker-dev` | `Service = click-worker`, `Environment = dev` | The environment has its own tag |
 | `CostCentre = CC-1001` | `CostCentre = analytics` | Squad names until Linkly gives us finance codes |
-| `Component = cluster` on a squad's queue | No `Component` | `Component` is for platform infrastructure only |
+| `Component = compute` on a squad's queue | No `Component` | `Component` is for platform infrastructure only |
 | `Service` missing on a squad's bucket | `Service = campaigns` | Without it we cannot show cost per service |
 
 ## How tags are applied
@@ -113,18 +122,12 @@ Exceptions for resources created in bootstrap:
 
 Code review must reject any taggable resource missing `Team`, `Service` or `CostCentre`, and any platform resource missing `Component`.
 
-## Plan for resources created from inside the cluster
+## Resources the cluster needs
 
-EKS creates these resources from config we define, so `default_tags` and resource tags don't reach them. The plan is to tag them in that config:
-
-| Resource | How it will be tagged |
+| Resource | How it is tagged |
 |---|---|
-| NLB in front of Traefik | Add the `service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags` annotation to Traefik's Service in its Helm values |
-| Nodes (including their disks and network interfaces) | Add `tags` to our own NodeClass |
-
-Both get `Team=platform`, `Service=platform`, `CostCentre=platform`, `Component=cluster`, `Project=linkly`, `ManagedBy=terraform`, plus the `Environment`. `default_tags` doesn't reach them, so all seven tags have to be written in their config.
-
-This will be done in a follow-up ticket.
+| NLB in front of Traefik | Created by Terraform (`terraform/modules/nlb` in linkly-platform), so it is tagged like any other resource |
+| Nodes | Our own node pools set `Team`, `Service`, `Environment` and `CostCentre` (`values/node-pool.yaml`). `default_tags` does not reach nodes, and they do not yet have `Component`, `Project` or `ManagedBy` |
 
 ## Cost allocation tags to activate
 
