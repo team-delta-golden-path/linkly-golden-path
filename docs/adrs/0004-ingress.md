@@ -7,6 +7,12 @@ Ticket: TEAMDELTA-2
 Updated: 2026-12-14, TEAMDELTA-49 (the NLB is now created by Terraform)  
 Updated: 2026-12-24, TEAMDELTA-132 (public HTTPS now uses ACM instead of Let's Encrypt)
 
+## Updates
+
+**2026-12-26:**
+
+- Dev has one public zone. Prod has three.
+
 ## Context
 
 We need to give services running on EKS Auto Mode one public entry point with HTTPS.

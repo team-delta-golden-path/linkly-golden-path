@@ -5,6 +5,13 @@
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-3
 
+## Updates
+
+**2026-12-26:**
+
+- Database passwords do not go through the operator: each service reads its own from Secrets Manager with its own role.
+- Only the `argocd` and `monitoring` namespaces can use the operator, so services cannot yet get other secrets through it.
+
 ## Context
 
 Services on the platform will need application secrets, such as database passwords and third-party API keys. We are building the platform before Linkly's application code is available to us, so the specific secrets each service needs are not yet known.

@@ -5,6 +5,12 @@
 - **Author(s):** Momo
 - **Ticket:** TEAMDELTA-17
 
+## Updates
+
+**2026-12-26:**
+
+- Terraform is scanned with Trivy, not Checkov. No check looks for missing tags yet.
+
 ## Context
 
 Linkly requires every AWS resource to be "tagged with its team, service, environment and cost centre, so you can show what each team spends". Linkly's head of finance says the AWS bill "went up 40% this year and nobody can tell me which team spent it", and wants to know what each squad costs.

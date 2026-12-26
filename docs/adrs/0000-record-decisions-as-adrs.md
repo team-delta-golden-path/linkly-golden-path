@@ -5,6 +5,12 @@
 - **Author(s):** Momo
 - **Ticket:** TEAMDELTA-1
 
+## Updates
+
+**2026-12-26:**
+
+- Added dated update notes to rule 5. ADRs 0004, 0005, 0007 and 0015 had already been edited in place.
+
 ## Context
 
 We need to record why the Linkly platform is built the way it is, in a form Linkly can keep using after our engagement ends.
@@ -84,7 +90,7 @@ If in doubt, write one. A short ADR is better than a missing one.
 2. Open a pull request. Link the Plane ticket. At least one other team member reviews.
 3. If the review asks for changes, the ADR stays **Proposed** until they are made.
 4. On merge, set status **Accepted** (or **Rejected**, keeping the file so the reasoning is not lost), and add the row to the index.
-5. Accepted and rejected ADRs are not edited, apart from typos and links. To change a decision, write a new ADR and mark the old one **Superseded by ADR-NNNN**.
+5. The decision in an accepted or rejected ADR is not rewritten. Typos and links can be fixed, and a dated note under **Updates** can record where the build differs. To change a decision, write a new ADR and mark the old one **Superseded by ADR-NNNN**.
 
 Writing rules: British English; concise and technical; explain why, not how; official documentation over third-party sources; never invent figures, quotations or decisions; write **TBD** where something is not yet known.
 
