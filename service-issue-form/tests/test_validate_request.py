@@ -37,6 +37,7 @@ def body(**changes):
     fields = {
         "Service name": "link-preview",
         "Team": "Links",
+        "Starting point": "New Go service",
         "AWS resources": "queue",
         "Source repository": "_No response_",
         "Source commit": "_No response_",
@@ -57,6 +58,7 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(request, {
             "service": "link-preview",
             "team": "links",
+            "language": "go",
             "resources": {"queue": {"type": "standard"}},
             "source": None,
         })
@@ -66,7 +68,8 @@ class ValidationTests(unittest.TestCase):
             self.assertFalse(check(Service_name=name)[1], name)
 
         for name in ["", "ab", "a" * 31, "Link", "1abc", "-abc",
-                     "abc-", "a--b", "a_b", "a b", "a;rm", "linkly-x"]:
+                     "abc-", "a--b", "a_b", "a b", "a;rm", "linkly-x",
+                     "grafana", "argocd"]:
             self.assertTrue(check(Service_name=name)[1], name)
 
     def test_teams(self):
@@ -97,13 +100,16 @@ class ValidationTests(unittest.TestCase):
 
     def test_source_validation(self):
         repo, sha = f"{vr.ORG}/code", "a" * 40
-        self.assertFalse(check(Source_repository=repo, Source_commit=sha)[1])
+        self.assertFalse(check(
+            Starting_point=vr.OWN_CODE, Source_repository=repo, Source_commit=sha
+        )[1])
 
         for repository, commit in [
             (repo, ""), ("", sha), ("external/code", sha),
             (repo, "abc123"), (f"{vr.ORG}/..", sha),
         ]:
             self.assertTrue(check(
+                Starting_point=vr.OWN_CODE,
                 Source_repository=repository, Source_commit=commit
             )[1])
 

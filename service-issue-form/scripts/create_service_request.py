@@ -74,6 +74,7 @@ def resolve_source(request, template_token):
         "type": "template",
         "repository": TEMPLATE,
         "commit": commit["sha"],
+        "language": request["language"],
     }
 
 
@@ -143,6 +144,11 @@ def verify_reservation(config, existing):
     if config["source"]["type"] != existing["source"]["type"]:
         raise ReservationError(
             "The source type has changed."
+        )
+    
+    if config["source"].get("language") != existing["source"].get("language"):
+        raise ReservationError(
+            "The language has changed."
         )
 
     if config["source"]["type"] == "repository":

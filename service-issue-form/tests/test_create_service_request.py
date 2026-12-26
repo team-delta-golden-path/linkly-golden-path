@@ -10,6 +10,7 @@ import create_service_request as csr
 REQUEST = {
     "service": "link-preview",
     "team": "links",
+    "language": "go",
     "requester": "developer",
     "source": None,
     "resources": {
@@ -23,6 +24,7 @@ SOURCE = {
     "type": "template",
     "repository": csr.TEMPLATE,
     "commit": "a" * 40,
+    "language": "go",
 }
 
 
