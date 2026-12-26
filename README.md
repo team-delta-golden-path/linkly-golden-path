@@ -7,10 +7,14 @@ Developers request a new service with a GitHub issue form, without raising a tic
 
 ## AWS Access
 
-All Linkly platform engineers authenticate to AWS through IAM Identity Center (SSO) with mandatory MFA.
+Platform engineers are IAM users in the `LinklyPlatformEngineers` group, and are cluster admins in dev and prod. Sign in with `aws login`, which gives temporary credentials. The group cannot create access keys.
 
-- [AWS SSO Setup Guide](docs/aws-sso-setup.md)
-- [SSO Permission Set Decisions](docs/adrs/0002-use-sso-permission-sets.md)
+```bash
+aws login --profile <profile-name>
+export AWS_PROFILE=<profile-name>
+```
+
+IAM Identity Center (SSO) is not used. [ADR-0002](docs/adrs/0002-use-sso-permission-sets.md) records the original plan.
 
 ## How we decide and what we promise
 
