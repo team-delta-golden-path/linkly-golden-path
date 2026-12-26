@@ -5,6 +5,13 @@
 - **Author(s):** Humdaan Rafique
 - **Ticket:** TEAMDELTA-5
 
+## Updates
+
+**2026-12-26:**
+
+- Terraform is scanned with Trivy, not Checkov. No check looks for missing tags yet.
+- A developer's own code is first built after the request is merged, not before approval.
+
 ## Context
 
 We need to make sure a failed new-service request can carry on from where it stopped, so that a developer never ends up with a half-built or duplicate service.

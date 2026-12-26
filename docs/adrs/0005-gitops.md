@@ -6,6 +6,13 @@ Author(s): Humdaan Rafique
 Ticket: TEAMDELTA-2  
 Updated: 2026-12-14 (TEAMDELTA-52), from one file per service to one folder per service
 
+## Updates
+
+**2026-12-26:**
+
+- The ApplicationSets are defined in linkly-platform, not linkly-gitops, under the `services` project. The prod one is built.
+- There are two clusters, dev and prod, not one shared cluster.
+
 ## Context
 
 We need to deploy each new service through Argo CD without anyone writing its configuration by hand.

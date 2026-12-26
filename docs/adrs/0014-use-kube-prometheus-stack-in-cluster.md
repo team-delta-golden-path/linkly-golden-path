@@ -5,6 +5,12 @@
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-35
 
+## Updates
+
+**2026-12-26:**
+
+- The platform node pools do use `t3.medium`, and list it first.
+
 ## Context
 
 We need to choose how Linkly collects metrics and shows dashboards for the platform and for the services developers ship through the golden path. The choice must be written down with its cost so that Linkly knows what it pays for dashboards each month.

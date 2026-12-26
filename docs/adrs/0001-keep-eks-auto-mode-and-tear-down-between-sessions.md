@@ -5,6 +5,13 @@
 - **Author(s):** Momo
 - **Ticket:** TEAMDELTA-4
 
+## Updates
+
+**2026-12-26:**
+
+- The node types assumed here have changed: dev uses its own spot pool with on-demand fallback in one zone, and prod its own on-demand pool.
+- The costs here cover one environment. There are now two clusters, dev and prod.
+
 ## Context
 
 We need to decide how the cluster's nodes are run, and show that the platform fits Linkly's budget with the big cost items broken out.

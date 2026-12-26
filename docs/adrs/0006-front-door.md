@@ -5,6 +5,13 @@ Date: 2026-12-04
 Author(s): Humdaan Rafique  
 Ticket: TEAMDELTA-2
 
+## Updates
+
+**2026-12-26:**
+
+- Terraform is scanned with Trivy, not Checkov. No check looks for missing tags yet.
+- A developer's own code is first built after the request is merged, not before approval.
+
 ## Context
 
 We need to let Linkly developers request a new service themselves, instead of raising a ticket and waiting about two weeks.
