@@ -4,6 +4,7 @@
 - **Date:** 2026-12-04
 - **Author(s):** Ibrahim Ali
 - **Ticket:** TEAMDELTA-3
+- **Updated:** 2026-12-27 (logs are kept for 7 days in dev and 14 days in prod)
 
 ## Context
 
@@ -82,7 +83,7 @@ This directly addresses the on-call engineer's problem: when something breaks at
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | Log volume, and so cost, is higher than expected | Medium | Medium | Monitor ingested bytes per log group. Review noisy services, and revisit the Infrequent Access log class for services with high volume and little querying |
-| A log group is created by Fluent Bit instead of the front door, so it has no tags | Low | Medium | Fluent Bit still sets 30-day retention, so no logs are lost and storage stays bounded. Check for untagged log groups and bring them under the front door's management |
+| A log group is created by Fluent Bit instead of the front door, so it has no tags | Low | Medium | Fluent Bit still sets the same retention (7 days in dev, 14 days in prod), so no logs are lost and storage stays bounded. Check for untagged log groups and bring them under the front door's management |
 | We later need complex log routing | Low | Low | Add Fluentd behind Fluent Bit as an aggregator |
 
 ## Cost implications
@@ -104,7 +105,7 @@ Logs leave the cluster through the NAT gateway (ADR-0007), so each GB costs abou
 
 Monthly cost ≈ (GB ingested × $0.6485) + (GB stored, compressed × $0.0315) + (GB scanned × $0.0059), less the free tier.
 
-Log volume is TBD, as no services are running yet. Ingestion, not storage, will be the main cost.
+Log volume is TBD, as it has not been measured yet. Ingestion, not storage, will be the main cost.
 
 ### Retention
 
@@ -112,19 +113,20 @@ CloudWatch keeps logs forever by default, so storage grows every month unless a 
 
 | Retention | Storage cost | History available |
 | --- | --- | --- |
-| 7 days | Lowest | Too short for issues noticed late |
-| 30 days (chosen) | About 4 times 7 days, then flat | Covers issues noticed weeks later |
+| 7 days (chosen for dev) | Lowest | Enough for testing, but too short for prod issues noticed late |
+| 14 days (chosen for prod) | About 2 times 7 days, then flat | Covers issues noticed up to two weeks later |
+| 30 days | About 4 times 7 days, then flat | Covers issues noticed weeks later, at about twice the storage cost of 14 days |
 | 90 days | About 3 times 30 days, then flat | Longer history than troubleshooting needs |
 | Never expire (default) | Grows every month without limit | All history, at increasing cost |
 
-We will set 30-day retention on every log group (our recommendation). It keeps enough history to investigate problems noticed after the fact, while keeping the storage cost flat rather than growing each month.
+We will keep each service's logs for 7 days in dev and 14 days in prod (our recommendation). Dev logs are only needed while a change is being tested. Prod keeps two weeks, the same as Prometheus keeps metrics (ADR-0014), so logs and metrics cover the same period when someone investigates a problem. Both keep the storage cost flat rather than growing each month.
 
 ## References
 
 - [Send logs to CloudWatch Logs, Amazon CloudWatch User Guide (Fluentd deprecation)](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Container-Insights-EKS-logs.html)
 - [Fluentd and Fluent Bit, Fluent Bit documentation](https://docs.fluentbit.io/manual/about/fluentd-and-fluent-bit)
 - [Amazon CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/)
-- ADR-0007: Use a regional NAT gateway for private subnet egress
+- ADR-0007 (NAT gateway), ADR-0014 (Prometheus)
 - Linkly brief: README.md (tagging)
 - Linkly company notes: linkly/company.md (platform team)
 - Linkly interview notes: linkly/interviews.md (Jas, Kemi, Dan)

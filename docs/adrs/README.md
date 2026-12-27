@@ -11,7 +11,7 @@ Every significant decision about the Linkly platform, one file per decision, wit
 | [0004](0004-ingress.md) | Expose services through an NLB with Traefik and cert-manager | Accepted | 2026-12-04 |
 | [0005](0005-gitops.md) | Generate Argo CD Applications with ApplicationSets from one folder per service | Accepted | 2026-12-04 |
 | [0006](0006-front-door.md) | Use a GitHub issue form and GitHub Actions as the front door | Accepted | 2026-12-04 |
-| [0007](0007-use-regional-nat-gateway.md) | Use a regional NAT gateway | Accepted | 2026-12-04 |
+| [0007](0007-use-one-zonal-nat-gateway.md) | Use one zonal NAT gateway | Accepted | 2026-12-04 |
 | [0008](0008-use-fluent-bit-ship-cloudwatch-logs.md) | Use Fluent Bit to ship container logs to CloudWatch Logs | Accepted | 2026-12-04 |
 | [0009](0009-use-eso-with-secrets-manager.md) | Use External Secrets Operator with AWS Secrets Manager | Accepted | 2026-12-04 |
 | [0010](0010-resume-failed-new-service-requests.md) | Resume failed new-service requests from where they stopped | Accepted | 2026-12-05 |
