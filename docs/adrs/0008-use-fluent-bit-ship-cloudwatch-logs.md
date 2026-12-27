@@ -100,7 +100,7 @@ Prices are for eu-west-2 (London), CloudWatch Logs Standard class, custom logs:
 | NAT gateway data processing (ADR-0007) | $0.05 per GB |
 | Free tier | First 5 GB per month (ingestion, storage and query scanning combined) |
 
-Logs leave the cluster through the regional NAT gateway (ADR-0007), so each GB costs about $0.65 to ingest ($0.5985 + $0.05), plus storage.
+Logs leave the cluster through the NAT gateway (ADR-0007), so each GB costs about $0.65 to ingest ($0.5985 + $0.05), plus storage.
 
 Monthly cost ≈ (GB ingested × $0.6485) + (GB stored, compressed × $0.0315) + (GB scanned × $0.0059), less the free tier.
 
