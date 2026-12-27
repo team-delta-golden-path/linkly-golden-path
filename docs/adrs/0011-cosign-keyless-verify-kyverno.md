@@ -92,7 +92,7 @@ Within this approach:
 - Each service has its own build role, created by the standard Terraform module (ADR-0010). Its trust policy allows only the `main` branch of that service repository through GitHub OIDC, and it can push only to that service's ECR repository
 - Team access to a new service repository is granted only once its branch rules are on (ADR-0010)
 - An IAM role for Kyverno's service account with at least `ecr:GetAuthorizationToken` and `ecr:BatchGetImage`, using EKS Pod Identity like the rest of the platform. Kyverno's documentation only describes IRSA, so a short spike confirms Pod Identity works before implementation. If it does not, Kyverno alone uses IRSA
-- Outbound internet access from Kyverno to Sigstore (Rekor) through the regional NAT gateway
+- Outbound internet access from Kyverno to Sigstore (Rekor) through the NAT gateway
 - cosign v3.1.3 or later, installed with `cosign-installer` v4. v3.1.0 was never published, and v3.1.3 fixes a verification bypass
 - Branch protection on `main` and CODEOWNERS on `.github/workflows/`
 - Third-party actions pinned to commit SHAs (Linkly requirement)
