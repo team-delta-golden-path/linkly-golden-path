@@ -17,16 +17,18 @@ Developers use a GitHub issue form to request a new service, without raising a t
 3. Wait for the comment on your issue.
 4. If the request needs changes, edit the issue. It is checked again.
 5. If it passes, the service name is reserved and a pull request is opened in linkly-platform. The issue gets a second comment with the link. A platform engineer reviews and merges it.
+6. When the service is live, a comment on your issue has its web address and Grafana dashboard link. Sign in to Grafana with GitHub. You do not need Tailscale.
 
 ## Example request
 
 | Field | Example | Rules |
 | --- | --- | --- |
-| Service name | `link-preview` | 3 to 30 characters: lowercase letters, numbers and single hyphens. Starts with a letter, does not end with a hyphen, does not start with `linkly-` |
+| Service name | `link-preview` | 3 to 30 characters: lowercase letters, numbers and single hyphens. Starts with a letter, does not end with a hyphen, does not start with `linkly-`, and is not a platform name such as `grafana` |
 | Team | `Links` | One of the teams in [teams.txt](teams.txt) |
+| Starting point | `New Go service` | `New Go service` or `New Python service` gives you a small working app. `My own code` copies your repository |
 | AWS resources | `postgres, medium` and `queue`, one per line | Optional. A resource name, then optionally a comma and a size or type. Only resources in the platform's catalogue are accepted. Dev always uses the smallest size |
-| Source repository | left empty | Optional: `team-delta-golden-path/repository-name` |
-| Source commit | left empty | Full 40-character SHA. Give both source fields or neither |
+| Source repository | left empty | Only for your own code: `team-delta-golden-path/repository-name` |
+| Source commit | left empty | Only for your own code. Full 40-character SHA |
 
 Every service goes to dev first, then to prod through a reviewed pull request.
 
@@ -68,7 +70,7 @@ The form and workflows stay under `.github` because GitHub only reads them from 
 ## Maintaining the form
 
 - Add a team in both `teams.txt` and the Team drop-down in the form.
-- Add a resource by building its Terraform module in linkly-platform and adding it, with its sizes or types, to `terraform/catalogue/resources.json`. The form itself does not change.
+- Add a resource by building its Terraform module in linkly-platform and adding it, with its sizes or types, to `terraform/catalogue/resources.json`. Then add it to the list in the form.
 - The `new-service` label must exist in the repository.
 - The workflow uses short-lived tokens from two org-owned GitHub Apps. The reader app reads the catalogue, team membership and source repositories. It needs the repository secrets `PLATFORM_READER_APP_CLIENT_ID` and `PLATFORM_READER_APP_PRIVATE_KEY`.
 - The writer app creates the branch and pull request in linkly-platform. It needs `PLATFORM_WRITER_APP_CLIENT_ID` and `PLATFORM_WRITER_APP_PRIVATE_KEY`.

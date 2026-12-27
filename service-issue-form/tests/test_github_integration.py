@@ -83,6 +83,7 @@ class GitHubIntegrationTests(unittest.TestCase):
 
     def test_valid_source_request(self):
         source_issue = issue(content=body(
+            Starting_point=vr.OWN_CODE,
             Source_repository=REPOSITORY,
             Source_commit=COMMIT,
         ))

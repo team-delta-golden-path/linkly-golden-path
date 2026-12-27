@@ -88,22 +88,21 @@ Within this approach:
 - The reusable build workflow only runs the signing step when it was triggered by a push to `main`
 - The identity of the reusable build workflow: its file path at a release tag (`@refs/tags/v...`). The policy matches it with `subjectRegExp`, anchored to that exact workflow path so no other workflow can match
 - Every service repository, including the workflow in the service template, calls the reusable build workflow at a release tag, never `@main`
-- Release tags on the repo holding the reusable workflows are protected, so only the platform team can create them
 - Each service has its own build role, created by the standard Terraform module (ADR-0010). Its trust policy allows only the `main` branch of that service repository through GitHub OIDC, and it can push only to that service's ECR repository
 - Team access to a new service repository is granted only once its branch rules are on (ADR-0010)
 - An IAM role for Kyverno's service account with at least `ecr:GetAuthorizationToken` and `ecr:BatchGetImage`, using EKS Pod Identity like the rest of the platform. Kyverno's documentation only describes IRSA, so a short spike confirms Pod Identity works before implementation. If it does not, Kyverno alone uses IRSA
 - Outbound internet access from Kyverno to Sigstore (Rekor) through the NAT gateway
 - cosign v3.1.3 or later, installed with `cosign-installer` v4. v3.1.0 was never published, and v3.1.3 fixes a verification bypass
-- Branch protection on `main` and CODEOWNERS on `.github/workflows/`
+- Branch protection on `main`
 - Third-party actions pinned to commit SHAs (Linkly requirement)
 - Linkly namespaces labelled so the policy applies to them, including the namespace the front door creates for each new service
 
 ## Consequences
 
 - **Benefits:** Only images built and signed by our pipeline run in Linkly namespaces. Stolen ECR push credentials alone cannot get an image running. There are no signing keys to manage. Each image is signed once and verifies in both dev and prod.
-- **Trade-offs:** We accept a dependency on Sigstore's public services, a public record of our org, repo and workflow names in Rekor, and Kyverno becoming a critical component that the platform team must run and upgrade. Trust moves to the reusable build workflow and its release tags, so both must be protected. Kyverno checks which workflow signed the image, not which branch called it, so the "push to `main` only" rule lives in the workflow. Third-party images in platform namespaces are not covered. Verifying their upstream signatures is a possible future improvement.
+- **Trade-offs:** We accept a dependency on Sigstore's public services, a public record of our org, repo and workflow names in Rekor, and Kyverno becoming a critical component that the platform team must run and upgrade. Trust moves to the reusable build workflow and its release tags. Kyverno checks which workflow signed the image, not which branch called it, so the "push to `main` only" rule lives in the workflow. Third-party images in platform namespaces are not covered. Verifying their upstream signatures is a possible future improvement.
 - **Risks:** The primary risks are Kyverno or Sigstore being unavailable and blocking pods, configuration mistakes that block every image, and the signing workflow being misused.
-- **Mitigations:** Audit mode before enforcing, multiple Kyverno replicas, alerting on Kyverno health, a runbook, and protection on the build workflow and its release tags.
+- **Mitigations:** Audit mode before enforcing, multiple Kyverno replicas, alerting on Kyverno health, and a runbook.
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
@@ -113,7 +112,7 @@ Within this approach:
 | Workflow identity in the policy does not match (renamed workflow file, unexpected tag format, a service repository calling the workflow at `@main`), so every image is blocked | Medium | High | Anchored `subjectRegExp` on the exact workflow path, the service template calls the workflow at a release tag, and Audit mode catches it before enforcing. Never use a wildcard identity across the org |
 | A pull request run gets an image signed | Low | High | The reusable workflow only signs on a push to `main`, and pull request runs do not push to ECR |
 | Code pushed to a new service repository before its branch rules are on gets signed | Low | High | Team access is granted in the same Terraform apply that switches on branch rules (ADR-0010) |
-| A malicious change to the build workflow is released under a new tag and signs bad images | Low | High | Branch protection on `main`, CODEOWNERS on `.github/workflows/`, protected release tags, actions pinned to commit SHAs |
+| A malicious change to the build workflow is released under a new tag and signs bad images | Low | High | Branch protection on `main`, actions pinned to commit SHAs |
 | An image built during the pull request run is reused and signed after merge | Low | High | The build workflow builds from the merged commit before pushing and signing |
 | Init containers or sidecars in Linkly pods come from public registries and are blocked | Medium | Medium | Review the shared Helm chart. Audit mode reports them before enforcing |
 | Kyverno does not find signatures stored in cosign v3's newer format | Low | High | Confirm in Audit mode during implementation |

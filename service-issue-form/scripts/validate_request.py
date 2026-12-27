@@ -20,11 +20,19 @@ COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 SAFE_WORD = re.compile(r"[a-z0-9-]{1,30}")
 
 RESERVED_PREFIX = "linkly-"
+RESERVED_NAMES = ("argocd", "demo-svc", "grafana", "other-svc")
+
+OWN_CODE = "My own code"
+LANGUAGES = {
+    "New Go service": "go",
+    "New Python service": "python",
+}
 MAX_RESOURCES = 20
 
 HEADINGS = (
     "Service name",
     "Team",
+    "Starting point",
     "AWS resources",
     "Source repository",
     "Source commit",
@@ -118,6 +126,7 @@ def validate(body, teams, catalogue):
 
     name = fields.get("Service name", "")
     team = fields.get("Team", "")
+    start = fields.get("Starting point", "")
     repository = fields.get("Source repository", "")
     commit = fields.get("Source commit", "").lower()
 
@@ -129,12 +138,28 @@ def validate(body, teams, catalogue):
     elif name.startswith(RESERVED_PREFIX):
         errors.append(f"Service name cannot start with '{RESERVED_PREFIX}'.")
 
+    elif name in RESERVED_NAMES:
+        errors.append(f"The name '{name}' is used by the platform. Choose another.")
+
     if team not in teams:
         errors.append(f"Team must be one of: {', '.join(teams)}.")
 
     resources = parse_resources(
         fields.get("AWS resources", ""), catalogue, errors
     )
+
+    if start in LANGUAGES:
+        if repository or commit:
+            errors.append(
+                f"Leave the source repository and commit empty, or choose '{OWN_CODE}'."
+            )
+    elif start == OWN_CODE:
+        if not repository and not commit:
+            errors.append("Give the source repository and commit for your code.")
+    else:
+        errors.append(
+            f"Starting point must be one of: {', '.join([*LANGUAGES, OWN_CODE])}."
+        )
 
     if bool(repository) != bool(commit):
         errors.append("Provide both a source repository and commit, or neither.")
@@ -148,6 +173,7 @@ def validate(body, teams, catalogue):
     request = {
         "service": name,
         "team": team.lower(),
+        "language": LANGUAGES.get(start),
         "resources": resources,
         "source": {
             "repository": repository,
