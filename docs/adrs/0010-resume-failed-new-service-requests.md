@@ -12,6 +12,35 @@
 - Terraform is scanned with Trivy, not Checkov. No check looks for missing tags yet.
 - A developer's own code is first built after the request is merged, not before approval.
 
+**2026-12-27 — Current stateful orchestration and recovery implementation**
+
+The original design, alternatives and 37-step sequence below remain in this ADR as historical context. **Progress storage, retries, approval handling and prod promotion have changed**; the following describes the current code and should be used for operational decisions.
+
+### Request intake and approval
+
+A `new-service` issue in `linkly-golden-path` invokes `.github/workflows/new-service-validate.yml`. The pipeline validates the issue, source and resource catalogue, including requester team membership. `create_service_request.py` reserves the service name in `linkly-platform` with branch **`service-request/<service>`** and config **`terraform/services/dev/<service>.json`**, reusing a matching reservation and an existing open PR instead of creating duplicates. Without a source repository, it pins the service template and a Go/Python starter. Developer code is **not built before approval**. Current PR checks are Terraform fmt, validation, TFLint, **Trivy IaC scanning** and Terraform plans; there is no Checkov scan. Human review and merge follow GitHub rulesets rather than a 30-minute approval-polling job.
+
+After merge, the repository pipeline creates service GitHub repositories with Terraform and copies the requested source revision together with template workflow files using `initialise-repository.sh`. Terraform grants the service team push access; the repository module does not create a per-service ruleset or request marker. The organisation-wide main-branch ruleset is separate.
+
+### Durable progress and safe transitions
+
+A persistent, **bootstrap-owned DynamoDB `linkly-orchestration` table** tracks per-request progress; its string partition key is `request_id`, with pay-per-request billing, encryption at rest, point-in-time recovery and deletion protection. This table is **not** an optional per-service DynamoDB database. Its lifecycle is separate from disposable dev/prod Terraform stacks.
+
+`scripts/orchestration.py` uses **`<issue-number>-<environment>`** as the request ID and records a SHA-256 hash of the service configuration. It stores infrastructure, repository, image, deployment and verification statuses; infrastructure generation, deployment attempts, and a **900-second deployment claim expiry**. Conditional DynamoDB writes and revision checks reject invalid or stale transitions. Dev apply initialises records and marks infra ready; the repositories apply verifies and records the initial repository commit; image checks verify the image before marking it ready. A deploy may be claimed only when infrastructure, repository and image are ready. Dev teardown invalidates the prior infrastructure generation; rebuild must reconcile readiness again.
+
+The persistent `platform_dispatcher` Lambda is **an EventBridge/ECR-to-GitHub event bridge**, not a resume worker. After a successful ECR push it uses GitHub App credentials from AWS Secrets Manager to dispatch **`repository_dispatch: image-ready`** to `linkly-platform`.
+
+### Retries, delivery and prod
+
+`Deploy services (dev)` is triggered after a successful dev or repositories apply, on the image-ready repository dispatch, or **manually** with `workflow_dispatch`. `deploy-ready-services.sh` invokes `orchestration.py retry` for each service: with infrastructure ready, a deployment left **failed**, **claimed** or **running** is returned to pending. A new attempt is then conditionally claimed and checked against its generation. The script continues to other services after a failure and reports failure at the end. It verifies image signatures and SBOMs, updates `linkly-gitops/dev/<service>/values.yaml`, and checks Argo CD sync, the expected running digest and HTTPS `/healthz`. `report-services.sh` updates a single progress comment on the original issue.
+
+**There is no implemented `/retry` issue-comment handler** in the checked GitHub workflows. To resume a failed dev deployment, fix the root cause and manually run **Deploy services (dev)** on `main`; it will also reconcile after a successful apply or image event. For Terraform failures, rerun the applicable apply workflow. Interrupted infrastructure changes can still require manual Terraform import or lock recovery; a changed service configuration can fail the DynamoDB revision check and is **not automatically migrated**.
+
+Prod is **not** a second front-door run with a `Dev tested` field. A reviewed platform PR updates `terraform/services/prod/<service>.json` with the digest already tested in dev. `Promote services (prod)` verifies **two approvals** and a matching dev digest, applies only permitted prod service resources, and writes the image to `linkly-gitops/prod/<service>/values.yaml`. The workflow can start after a dev apply or be run manually for recovery; it skips promotion if unrelated infrastructure changes are pending.
+
+**Scope of assurance:** The system is designed for idempotent reconciliation but does not provide an atomic rollback across GitHub, Terraform, ECR, DynamoDB and Kubernetes. The source review does not establish that every failure edge case has been exercised in an end-to-end fault-injection test. The earlier descriptions below of issue-only state, `/retry`, `request/<issue>`, pre-approval builds, timed approval polling, a two-run front door and per-repository rulesets **are not current runbook instructions**.
+
+**Implementation references:** [front-door workflow](../../.github/workflows/new-service-validate.yml), [request reservation](../../service-issue-form/scripts/create_service_request.py), [persistent table](https://github.com/team-delta-golden-path/linkly-platform/blob/main/terraform/bootstrap/modules/dynamodb/main.tf), [state machine](https://github.com/team-delta-golden-path/linkly-platform/blob/main/scripts/orchestration.py), [repository apply](https://github.com/team-delta-golden-path/linkly-platform/blob/main/.github/workflows/terraform-apply-repositories.yml), [repository module](https://github.com/team-delta-golden-path/linkly-platform/blob/main/terraform/modules/github-repo/main.tf), [dispatcher](https://github.com/team-delta-golden-path/linkly-platform/blob/main/terraform/bootstrap/modules/platform-dispatcher/lambda/handler.py), [dev deployment](https://github.com/team-delta-golden-path/linkly-platform/blob/main/.github/workflows/deploy-services.yml), [retry loop](https://github.com/team-delta-golden-path/linkly-platform/blob/main/scripts/deploy-ready-services.sh), [prod promotion](https://github.com/team-delta-golden-path/linkly-platform/blob/main/.github/workflows/promote-service-prod.yml).
 ## Context
 
 We need to make sure a failed new-service request can carry on from where it stopped, so that a developer never ends up with a half-built or duplicate service.
