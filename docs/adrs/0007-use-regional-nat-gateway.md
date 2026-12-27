@@ -6,6 +6,12 @@
 - **Ticket:** TEAMDELTA-3
 - **Updated:** 2026-12-24, TEAMDELTA-132 (certificates no longer need outbound access, as public HTTPS uses ACM)
 
+## Updates
+
+**2026-12-27:**
+
+- We built Option 1, one zonal NAT gateway per environment, not the regional one. AWS handles failures inside its zone at no extra cost. If the whole zone fails, private subnets lose outbound access. We accept that to save about $40 a month per environment.
+
 ## Context
 
 We need to give workloads in the private subnets of the EKS VPC outbound access. The cluster runs across three Availability Zones in eu-west-2 and depends on outbound traffic for:
