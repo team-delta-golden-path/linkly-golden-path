@@ -1,22 +1,41 @@
-# linkly-golden-path
-Self-service platform for Linkly: new service from request to live HTTPS in 30 minutes, every change through a reviewed PR.
+# Linkly Golden Path
 
-## Request a new service
+Request a new service through GitHub and follow its progress until it is live on HTTPS in dev with a Grafana dashboard. The platform aims to complete this within 30 minutes, including review and provisioning.
 
-Developers request a new service with a GitHub issue form, without raising a ticket. See [service-issue-form](service-issue-form/README.md) for how it works and an example request.
+## How it works
 
-## AWS Access
+1. A developer submits a service request. GitHub Actions checks the name, team membership, source and requested AWS resources.
+2. The platform opens a pull request in `linkly-platform`. A platform engineer reviews the checks and infrastructure plan before merging.
+3. Terraform provisions the repository and resources. The shared build workflow builds, scans, publishes and signs the image.
+4. Once the infrastructure and image are ready, the platform updates `linkly-gitops`. Argo CD deploys the service, and the platform posts the HTTPS address and dashboard link on the original issue.
 
-Platform engineers are IAM users in the `LinklyPlatformEngineers` group, and are cluster admins in dev and prod. Sign in with `aws login`, which gives temporary credentials. The group cannot create access keys.
+## What's inside
 
-```bash
-aws login --profile <profile-name>
-export AWS_PROFILE=<profile-name>
-```
+| Path | What it does |
+| --- | --- |
+| `.github/ISSUE_TEMPLATE/` | The new service request form. |
+| `.github/workflows/` | Request validation and tests. |
+| `service-issue-form/` | Request validation, repository request logic and tests. |
+| `docs/` | Architecture decisions, AWS access and deployment time budget. |
 
-IAM Identity Center (SSO) is not used. [ADR-0002](docs/adrs/0002-use-sso-permission-sets.md) records the original plan.
+## How to use it
 
-## How we decide and what we promise
+1. Open the [New service form](https://github.com/team-delta-golden-path/linkly-golden-path/issues/new?template=new-service.yml).
+2. Choose your team, a Go or Python starter or your own code, and any AWS resources you need.
+3. Submit the request and follow the issue comments. Edit the issue if validation fails.
+4. Test the service in dev before requesting production promotion.
 
-- [Decisions (ADRs)](docs/adrs/README.md): every significant decision, with the options we considered
-- [30-minute time budget](docs/30-minute-time-budget.md): how a new service gets from request to live HTTPS in under 30 minutes
+## Good to know
+
+- Production promotion is separate and requires two approvals on the platform pull request.
+- Failed dev deployments can be retried through **Deploy services (dev)** in `linkly-platform` after the cause is fixed.
+- Platform engineers use temporary AWS CLI credentials through `aws login`, not IAM Identity Center.
+
+## Learn more
+
+- [Service request guide](service-issue-form/README.md)
+- [AWS access](docs/aws-access.md)
+- [30-minute time budget](docs/30-minute-time-budget.md)
+- [Architecture decisions](docs/adrs/README.md)
+- [Platform infrastructure](https://github.com/team-delta-golden-path/linkly-platform)
+- [GitOps and production releases](https://github.com/team-delta-golden-path/linkly-gitops)
