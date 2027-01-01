@@ -1,8 +1,25 @@
-# Linkly Golden Path
+<p align="center">
+  <img src="assets/banner.png" alt="Linkly Golden Path" width="100%">
+</p>
 
 Request a new service through GitHub and follow its progress until it is live on HTTPS in dev with a Grafana dashboard. The platform aims to complete this within 30 minutes, including review and provisioning.
 
 ## How it works
+
+```mermaid
+flowchart LR
+    form["New service form,<br/>checked automatically"] --> pr["Pull request in<br/>linkly-platform"]
+    pr -- "Approved" --> repo["Repository<br/>created"]
+    pr -- "Approved" --> infra["AWS resources<br/>created"]
+    repo --> build["Image built,<br/>scanned and signed"]
+    build --> live["Argo CD deploys to dev,<br/>live on HTTPS"]
+    infra --> live
+
+    classDef path fill:#FFCE2E,stroke:#0A5C43,stroke-width:2px,color:#10261E
+    classDef done fill:#0A5C43,stroke:#FFCE2E,stroke-width:2px,color:#FFFFFF
+    class form,pr,repo,infra,build path
+    class live done
+```
 
 1. A developer submits a service request. GitHub Actions checks the name, team membership, source and requested AWS resources.
 2. The platform opens a pull request in `linkly-platform`. A platform engineer reviews the checks and infrastructure plan before merging.
